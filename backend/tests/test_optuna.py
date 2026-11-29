@@ -36,3 +36,15 @@ def test_optuna_tunes_a_random_forest():
     model = result.outputs[0]
     assert 10 <= model.n_estimators <= 80 and model.max_depth in (2, 4, 8)
     assert result.preview.summary.startswith("Optuna (6 trials) best CV accuracy")
+
+
+def test_a_stopped_search_raises_instead_of_returning_a_partial_model():
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame(rng.normal(size=(120, 2)), columns=["a", "b"])
+    y = (X["a"] > 0).astype(int)
+    hp = HpTuneHandler()(_ctx("hp_tune", {"method": "Optuna", "n_iter": 6, "cv": 2, "n_jobs": 1, "params": [
+        {"key": "n_estimators", "values": "10-80"}]}, [])).outputs[0]
+    ctx = _ctx("rf", {"n_estimators": 10}, [X, y, None, None, hp])
+    ctx._cancelled = lambda: True
+    with pytest.raises(RuntimeError, match=r"stopped after 1 of 6 trials"):
+        RfHandler()(ctx)

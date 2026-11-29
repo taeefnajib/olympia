@@ -124,6 +124,8 @@ def _optuna_search(
 
     study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=42))
     study.optimize(objective, n_trials=n_trials, callbacks=[report])
+    if ctx.cancelled():  # the search was cut short: don't spend time refitting a model nobody will use
+        raise RuntimeError(f"Optuna search stopped after {len(study.trials)} of {n_trials} trials: the run was cancelled")
     best = clone(model_obj).set_params(**study.best_params)  # type: ignore[attr-defined]
     best.fit(X_train, y_train)  # type: ignore[attr-defined]
     ctx.logger.info("Optuna search done", best_score=round(study.best_value, 4), params=study.best_params)

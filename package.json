@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "concurrently -k --kill-others-on-fail --names \"backend,frontend\" --prefix-colors \"blue,green\" \"npm run dev:backend\" \"npm run dev:frontend\"",
-    "dev:backend": "uv --directory backend run uvicorn olympia.main:app --reload --port 8001",
+    "dev:backend": "uv --directory backend run python -m uvicorn olympia.main:app --reload --port 8001",
     "dev:frontend": "cd frontend && npm run dev",
     "install:all": "cd frontend && npm install",
     "setup:backend": "cd backend && uv pip install -e .",

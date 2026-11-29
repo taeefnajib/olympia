@@ -190,3 +190,22 @@ def test_snapshot_is_content_addressed(tmp_path: Path):
     assert len({h1, h3, h4}) == 3  # a changed value or type gives a new snapshot
     _, h5 = _olympia_snapshot(pd.DataFrame({"tags": [["a"], ["b"]]}), tmp_path)
     assert len(h5) == 16
+
+
+def test_a_node_that_finishes_after_stop_is_not_cached(tmp_path: Path, csv: Path):
+    """A handler may return a partial result when it sees Stop (an Optuna search cut short): never reuse it."""
+    stop = {"now": False}
+    events: list[dict] = []
+
+    def emit(event: dict) -> None:
+        events.append(event)
+        if event["type"] == "node_start" and event["node_id"] == "imp":
+            stop["now"] = True  # Stop pressed while the imputer runs
+
+    status = run_spec(_spec(csv), "r1", emit, lambda: stop["now"], tmp_path / "r1")
+    assert status == "cancelled"
+    imp = next(e for e in events if e["type"] == "node_finish" and e["node_id"] == "imp")
+    assert imp["status"] == "error" and "discarded" in imp["error"]["message"]
+    assert events[-1] == {"type": "run_finish", "status": "cancelled"}
+    second = _run(_spec(csv), tmp_path, "r2")
+    assert second["csv"]["cached"] and not second["imp"]["cached"]

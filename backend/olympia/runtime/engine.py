@@ -117,12 +117,12 @@ def run_spec(
         emit({"type": "node_start", "node_id": node_id})
         start = time.monotonic()
 
-        def fail(message: str, tb: str = "") -> str:
+        def fail(message: str, tb: str = "", status: str = "error") -> str:
             emit({"type": "node_finish", "node_id": node_id, "status": "error",
                   "duration_ms": int((time.monotonic() - start) * 1000),
                   "error": {"message": message, "traceback": tb}})
             base_log.error("node_error", node_id=node_id, error=message)
-            return finish("error")
+            return finish(status)
 
         try:
             handler = get_handler(node.type)
@@ -160,12 +160,19 @@ def run_spec(
                     result = adapters.run_node(node, handler, ctx)  # locally, or on Ray (runtime/adapters.py)
                     break
                 except Exception as exc:  # a failing handler is a user-visible error, not a crash
-                    if attempt == attempts or cancelled():
+                    if cancelled():  # stopped mid-node (a handler may raise when it sees Stop): no retry
+                        return fail(f"Cancelled: the run was stopped while this node ran ({exc or type(exc).__name__})",
+                                    traceback.format_exc(), status="cancelled")
+                    if attempt == attempts:
                         # a node that failed on Ray carries the traceback from where it ran
                         return fail(str(exc) or type(exc).__name__, getattr(exc, "remote_traceback", None) or traceback.format_exc())
                     wait = backoff * 2 ** (attempt - 1)
                     node_log.warning(f"Attempt {attempt} of {attempts} failed: {exc}. Retrying in {wait:g} s")
                     time.sleep(wait)
+            if cancelled():
+                # A handler that returns after Stop (an Optuna search cut short, say) may hand back a partial
+                # result. Caching it would let a later run reuse it as if complete, so it is discarded.
+                return fail("Cancelled: the run was stopped while this node ran; its result was discarded", status="cancelled")
             if not reusable:
                 # keyed by what it produced; no file fingerprint (an export's path is its output, not an input)
                 cache_key = compute_cache_key(node.type, node.config, parent_keys, salt=_digest(result.outputs) or run_id,
