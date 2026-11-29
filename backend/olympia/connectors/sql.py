@@ -86,41 +86,59 @@ class SqlConnector(ConnectorBase):
     Config = SqlConfig
 
     def test(self, cfg: SqlConfig) -> TestResult:
-        from sqlalchemy import inspect, text
         try:
             engine = make_engine(cfg)
-            with engine.connect() as conn:
-                conn.execute(text("SELECT 1"))
-                version = engine.dialect.server_version_info
-                tables = len(inspect(conn).get_table_names(schema=cfg.schema_ or None))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  (drivers raise many types; Test connection reports any of them)
             return TestResult(False, _clean_error(exc))
-        ver = ".".join(map(str, version)) if version else ""
-        return TestResult(True, f"Connected to {engine.dialect.name} {ver}".strip() + f" · {tables} tables",
-                          {"dialect": engine.dialect.name, "tables": tables})
+        return sql_test(engine, cfg.schema_ or None)
 
     def list(self, cfg: SqlConfig, path: str | None = None) -> list[Resource]:
-        from sqlalchemy import inspect
-        engine = make_engine(cfg)
-        with engine.connect() as conn:
-            insp = inspect(conn)
-            if path is None and cfg.dialect not in ("sqlite", "duckdb") and not cfg.schema_:
-                return [Resource(s, s, "schema", True) for s in insp.get_schema_names()]
-            schema = path or cfg.schema_ or None
-            prefix = f"{schema}." if schema else ""
-            tables = [Resource(f"{prefix}{t}", t, "table") for t in insp.get_table_names(schema=schema)]
-            views = [Resource(f"{prefix}{v}", v, "view") for v in insp.get_view_names(schema=schema)]
-            return tables + views
+        return sql_list(make_engine(cfg), path, cfg.schema_ or None, flat=cfg.dialect in ("sqlite", "duckdb"))
 
     def read(self, cfg: SqlConfig, query: str, limit: int | None = None) -> pd.DataFrame:
-        import pandas as pd
-        from sqlalchemy import text
-        engine = make_engine(cfg)
+        return sql_read(make_engine(cfg), query, limit)
+
+
+# ---- shared by every SQLAlchemy-backed connector (databases and warehouses) ---------------------------
+
+def sql_test(engine: Any, schema: str | None, label: str = "") -> TestResult:
+    """Connect, run SELECT 1, count the tables in the default schema."""
+    from sqlalchemy import inspect, text
+    try:
         with engine.connect() as conn:
-            if limit:
-                chunks = pd.read_sql_query(text(query), conn, chunksize=limit)
-                return next(iter(chunks), pd.DataFrame())
-            return pd.read_sql_query(text(query), conn)
+            conn.execute(text("SELECT 1"))
+            version = engine.dialect.server_version_info
+            tables = len(inspect(conn).get_table_names(schema=schema))
+    except Exception as exc:  # noqa: BLE001  (drivers raise many types; Test connection reports any of them)
+        return TestResult(False, _clean_error(exc))
+    ver = ".".join(map(str, version)) if version else ""
+    name = label or f"{engine.dialect.name} {ver}".strip()
+    return TestResult(True, f"Connected to {name} · {tables} tables" + (f" in {schema}" if schema else ""),
+                      {"dialect": engine.dialect.name, "tables": tables})
+
+
+def sql_list(engine: Any, path: str | None, schema: str | None, flat: bool = False) -> list[Resource]:
+    """Schemas (when none is chosen), else the tables and views of ``path`` or the default schema."""
+    from sqlalchemy import inspect
+    with engine.connect() as conn:
+        insp = inspect(conn)
+        if path is None and not flat and not schema:
+            return [Resource(s, s, "schema", True) for s in insp.get_schema_names()]
+        target = path or schema or None
+        prefix = f"{target}." if target else ""
+        tables = [Resource(f"{prefix}{t}", t, "table") for t in insp.get_table_names(schema=target)]
+        views = [Resource(f"{prefix}{v}", v, "view") for v in insp.get_view_names(schema=target)]
+        return tables + views
+
+
+def sql_read(engine: Any, query: str, limit: int | None = None) -> pd.DataFrame:
+    import pandas as pd
+    from sqlalchemy import text
+    with engine.connect() as conn:
+        if limit:
+            chunks = pd.read_sql_query(text(query), conn, chunksize=limit)
+            return next(iter(chunks), pd.DataFrame())
+        return pd.read_sql_query(text(query), conn)
 
 
 def _clean_error(exc: Exception) -> str:

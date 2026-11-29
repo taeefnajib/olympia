@@ -88,8 +88,13 @@ export function ConnectionsModal() {
             ))}
             <div style={{ marginTop: 'auto', paddingTop: 10, borderTop: '1px solid var(--border)' }}>
               <div style={{ ...label, marginBottom: 6 }}>New connection</div>
-              {connectors.filter(c => !isAiConnector(c.type)).map(c => (
-                <button key={c.type} onClick={() => startNew(c.type)} style={{ ...btn(), width: '100%', textAlign: 'left', marginBottom: 6 }}>＋ {c.label}</button>
+              {[...new Set(connectors.filter(c => !isAiConnector(c.type)).map(c => c.category_label))].map(group => (
+                <div key={group} style={{ marginBottom: 4 }}>
+                  <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.4, margin: '6px 0 4px' }}>{group}</div>
+                  {connectors.filter(c => !isAiConnector(c.type) && c.category_label === group).map(c => (
+                    <button key={c.type} onClick={() => startNew(c.type)} style={{ ...btn(), width: '100%', textAlign: 'left', marginBottom: 6 }}>＋ {c.label}</button>
+                  ))}
+                </div>
               ))}
               <button onClick={() => { setShowConnectionsModal(false); setShowSettingsModal(true) }} style={{ ...btn(), width: '100%', textAlign: 'left', marginBottom: 6 }}>✨ AI models → Settings</button>
             </div>

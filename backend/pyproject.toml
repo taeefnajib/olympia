@@ -40,6 +40,10 @@ s3 = ["s3fs>=2024.6.0"]
 gcs = ["gcsfs>=2024.6.0"]
 azure = ["adlfs>=2024.4.1"]
 mssql = ["pyodbc>=5.1.0"]
+snowflake = ["snowflake-sqlalchemy>=1.6"]  # Snowflake connections
+bigquery = ["sqlalchemy-bigquery>=1.11"]  # BigQuery connections
+databricks = ["databricks-sqlalchemy>=2.0"]  # Databricks SQL warehouse connections
+redshift = ["psycopg[binary]>=3.2.0"]  # Redshift speaks the PostgreSQL protocol
 mlflow = ["mlflow>=3.0"]
 automl = ["flaml[automl]>=2.3.0"]
 catboost = ["catboost>=1.2.5"]

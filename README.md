@@ -215,6 +215,19 @@ Click **Connections** in the top bar to save a database connection (PostgreSQL, 
 - Pipelines refer to connections by name, so you can share a pipeline without sharing credentials.
 - SQLite works out of the box. Other databases need their driver: `uv pip install -e ".[postgres]"` (or `mysql`, `duckdb`, `mssql`) in `backend/`.
 
+### Data warehouses
+
+Save a warehouse under **Connections → Warehouses**, then query it with the **SQL Query** node like any database:
+
+| Warehouse | Install | You enter |
+|---|---|---|
+| Snowflake | `uv sync --extra snowflake` | account identifier, user, password, warehouse, database, schema, role |
+| BigQuery | `uv sync --extra bigquery` | project, default dataset, a service account key (JSON) or nothing for Application Default Credentials, location |
+| Databricks | `uv sync --extra databricks` | a SQL warehouse's server hostname and HTTP path, a personal access token, catalog, schema |
+| Amazon Redshift | `uv sync --extra redshift` | cluster or Serverless endpoint, port, database, user, password, SSL mode |
+
+**Test connection** connects and counts the tables in the default schema; the SQL Query node's table picker lists schemas, tables and views. Passwords, tokens and keys go to your OS keychain (or `env://VAR`). In exported code the SQL Query reads the connection's SQLAlchemy URL from an environment variable; the script's comment shows the URL's shape for that warehouse, with your non-secret settings filled in.
+
 ### Files, SQL and cloud storage
 
 - **Parquet Loader** reads a Parquet file or a folder of Parquet files (a partitioned dataset); pick columns to read only what you need.
