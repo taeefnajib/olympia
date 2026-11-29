@@ -183,6 +183,8 @@ Click the **⚙ Settings** button in the top bar, then **AI models**, to connect
 - **Default model** is the connection and model Oly, the workflow assistant, will use. LLM nodes can pick another connection.
 - **Try it** sends a prompt and shows the answer, the time it took and the tokens used.
 - Data goes to a provider only when a node or Oly uses its connection. Change *API base URL* for a proxy, Z.ai outside mainland China, or Ollama on another machine.
+- **Prices** (optional, USD per million input / output tokens) turn the token counts the LLM nodes log into cost estimates. Olympia hard-codes no prices, since they change too often; OpenRouter connections use OpenRouter's published prices when you leave them empty.
+- **Saved answers**: the LLM nodes keep every answer in a local file, so a row (or batch) they've already answered with the same model and settings costs nothing next time. The section shows how many there are and clears them.
 
 ### LLM Transform: a prompt on every row
 
@@ -191,7 +193,8 @@ The **LLM Transform** node (category *AI (LLM)*) sends a prompt for every row of
 - Write the prompt with `{column}` placeholders: `Classify the sentiment of this review as positive, negative or neutral: {review}`.
 - *Output: text* adds one column with the answer. *Output: fields* asks the model for a JSON object and adds one typed column per field: `sentiment: positive|negative|neutral, score: number, urgent: boolean`. Answers that don't fit (wrong option, not JSON) are asked again once, then left empty or stop the run, as you choose.
 - **Max rows** (default 500) refuses to start on a bigger table, so a large dataset can't run up a bill by accident: raise it, or sample first. *Parallel requests* sets how many calls run at once.
-- The Logs tab shows progress and the tokens used; **Stop** interrupts it. Re-running an unchanged pipeline reuses the cached answers instead of calling the model again.
+- The Logs tab shows progress, the tokens used and, when the connection has prices, the estimated cost (and an estimate before it starts); **Stop** interrupts it.
+- **Reuse saved answers** (on by default): rows answered before with the same prompt, model and settings come from the saved answers, so after editing the table only new or changed rows are sent. Turn it off for fresh answers.
 - The exported script calls the same provider and model; it reads the key from the provider's usual environment variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`, `ZHIPUAI_API_KEY`; none for Ollama).
 
 ### LLM Synthetic Data
@@ -201,7 +204,7 @@ The **LLM Synthetic Data** node generates a table from a description and typed c
 - *Describe the data*: what a row is and what's realistic ("customers of a subscription software company; most on the free plan; bigger firms spend more").
 - *Columns* use the same syntax as LLM Transform's fields: `company: text, employees: integer, plan: free|pro|enterprise, monthly_spend: number, churned: boolean`.
 - Rows are requested in batches (*Rows per request*, in parallel); every row is checked against the column types, rows that don't fit and duplicates are dropped, and more batches are requested until you have *Rows* rows. If the model stops producing new valid rows, the node says how many it got and how to get more.
-- The result is cached like any node's, so re-running gives the same table until you change a setting. The exported script generates a new table each time it runs.
+- **Seed** (OpenAI, Grok, OpenRouter, Ollama: the providers whose APIs take one) makes the rows repeatable, with a different seed for each batch. Saved answers keep a result stable on every provider: asking for more rows reuses the batches already generated. The exported script generates a new table each time it runs (seeded where the provider allows).
 
 ### Connections (databases)
 

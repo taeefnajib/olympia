@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useUiStore } from '../../store/uiStore'
 import { useConnectionStore } from '../../store/connectionStore'
 import { connectionsApi, type SavedConnection, type TestResult } from '../../lib/connections'
-import { settingsApi, isAiConnector, freeConnectionName, type AiDefault, type AiProvider, type AiTryResult } from '../../lib/settings'
+import { settingsApi, isAiConnector, freeConnectionName, type AiDefault, type AiProvider, type AiTryResult, type AnswerCache } from '../../lib/settings'
 import { FormField } from './ConnectionsModal'
 
 const input: React.CSSProperties = {
@@ -25,6 +25,7 @@ export function AiModelsSection() {
   const { showToast } = useUiStore()
   const { connectors, connections, loaded, load, save, remove } = useConnectionStore()
   const [providers, setProviders] = useState<AiProvider[]>([])
+  const [answers, setAnswers] = useState<AnswerCache | null>(null)
   const [current, setCurrent] = useState<AiDefault>({ connection: '', model: '' })
   const [draft, setDraft] = useState<Draft | null>(null)
   const [test, setTest] = useState<TestResult | null>(null)
@@ -36,7 +37,7 @@ export function AiModelsSection() {
 
   useEffect(() => {
     load().catch(e => showToast(`Couldn't load connections: ${e.message}`, 'error'))
-    settingsApi.ai().then(r => { setProviders(r.providers); setCurrent({ connection: r.connection, model: r.model }) })
+    settingsApi.ai().then(r => { setProviders(r.providers); setCurrent({ connection: r.connection, model: r.model }); setAnswers(r.answer_cache) })
       .catch(e => showToast(`Couldn't load AI settings: ${e.message}`, 'error'))
   }, [load, showToast])
 
@@ -187,6 +188,22 @@ export function AiModelsSection() {
       )}
 
       {aiConnections.length > 0 && <TryIt connections={aiConnections} preferred={current.connection} />}
+
+      {answers && (
+        <div style={{ ...card, display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ flex: 1 }}>
+            <div style={label}>Saved answers</div>
+            <div style={{ ...muted, fontSize: 10.5 }}>
+              {answers.entries.toLocaleString()} answer{answers.entries === 1 ? '' : 's'} ({answers.size_kb.toLocaleString()} KB) the LLM nodes reuse, so rows they've
+              seen cost no tokens. Stored on this machine only; they include your prompts and data.
+            </div>
+          </div>
+          <button style={btn()} disabled={answers.entries === 0} onClick={async () => {
+            try { setAnswers(await settingsApi.clearAnswers()); showToast('Saved answers cleared', 'success') }
+            catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
+          }}>Clear</button>
+        </div>
+      )}
     </div>
   )
 }

@@ -33,7 +33,7 @@ class MockLlm(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self) -> None:  # the model list, for Test connection
-        self._send(200, {"data": [{"id": "mock-1"}, {"id": "mock-2"}]})
+        self._send(200, {"data": [{"id": "mock-1", "pricing": {"prompt": "0.000002", "completion": "0.000008"}}, {"id": "mock-2"}]})
 
     def do_POST(self) -> None:
         body = json.loads(self.rfile.read(int(self.headers["content-length"])))

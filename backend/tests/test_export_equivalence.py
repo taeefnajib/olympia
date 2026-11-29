@@ -365,7 +365,7 @@ def test_llm_nodes(tmp_path: Path, monkeypatch):
         g.n("txt", "llm_transform", connection="mock", prompt="Summarise: {review}", column="summary"); g.e("csv", "txt")
         g.n("fld", "llm_transform", connection="mock", prompt="{review}", output="fields",
             fields="sentiment: positive|negative, score: number"); g.e("txt", "fld")
-        g.n("syn", "llm_synthetic", connection="mock", description="Gym members DIRTY", rows=12, batch_size=5,
+        g.n("syn", "llm_synthetic", connection="mock", description="Gym members DIRTY", rows=12, batch_size=5, seed=5,
             columns="name: text, age: integer, plan: free|pro, spend: number, active: boolean")
         ns = run_both(g.spec(), tmp_path)  # Olympia and the script both call the mock; the tables match cell by cell
         assert ns["df_fld"]["sentiment"].tolist()[:3] == ["positive", "negative", "positive"]

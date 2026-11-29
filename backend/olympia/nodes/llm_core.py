@@ -9,9 +9,10 @@ from __future__ import annotations
 
 
 def _olympia_llm_caller(protocol, base_url, api_key, model, temperature=0.0, max_tokens=512,
-                        max_tokens_param="max_tokens", timeout=120.0, retries=3):
-    """A function ``call(system, user) -> (text, input_tokens, output_tokens)`` for one model. Rate limits,
-    server errors and timeouts are retried with backoff; other errors raise RuntimeError with the provider's text."""
+                        max_tokens_param="max_tokens", timeout=120.0, retries=3, seed=None):
+    """A function ``call(system, user, seed=None) -> (text, input_tokens, output_tokens)`` for one model. ``seed``
+    (per call, else the caller's) is sent to OpenAI-compatible APIs only; give it only to providers that take one.
+    Rate limits, server errors and timeouts are retried with backoff; other errors raise RuntimeError."""
     import time
 
     import httpx
@@ -24,7 +25,7 @@ def _olympia_llm_caller(protocol, base_url, api_key, model, temperature=0.0, max
     elif api_key:
         headers["authorization"] = f"Bearer {api_key}"
 
-    def call(system, user):
+    def call(system, user, seed=seed):
         if protocol == "anthropic":
             body = {"model": model, "max_tokens": max_tokens, "messages": [{"role": "user", "content": user}], "temperature": temperature}
             if system:
@@ -32,6 +33,8 @@ def _olympia_llm_caller(protocol, base_url, api_key, model, temperature=0.0, max
         else:
             messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": user}]
             body = {"model": model, "messages": messages, max_tokens_param: max_tokens, "temperature": temperature}
+            if seed is not None:
+                body["seed"] = int(seed)
         for attempt in range(retries + 1):
             try:
                 resp = httpx.post(url, headers=headers, json=body, timeout=timeout)
@@ -229,11 +232,12 @@ def _olympia_llm_rows(text, fields):
 
 
 def _olympia_llm_synthesize(call, description, columns, rows=100, batch_size=25, concurrency=4, unique=True,
-                            max_rounds=6, on_progress=None):
+                            max_rounds=6, on_progress=None, seed=None):
     """Generate a table of ``rows`` rows described by ``description`` with the typed ``columns``
     (``_olympia_llm_fields`` syntax) through ``call``. Rows are asked for in batches (in parallel), checked
     against the column types, de-duplicated when ``unique``, and topped up for at most ``max_rounds`` rounds.
-    Returns ``(DataFrame, stats)``; batches are combined in batch order, so the result doesn't depend on timing."""
+    Returns ``(DataFrame, stats)``; batches are combined in batch order, so the result doesn't depend on timing.
+    With ``seed``, batch n is asked with seed + n (for providers that take a seed)."""
     import math
     from concurrent.futures import ThreadPoolExecutor
 
@@ -257,10 +261,11 @@ def _olympia_llm_synthesize(call, description, columns, rows=100, batch_size=25,
         prompts = []
         for size in sizes:
             batch_no += 1
-            prompts.append(f"{description.strip()}\n\nWrite {size} rows (batch {batch_no}). Make every row different "
-                           "from the others and from typical examples; vary the values across their whole range.")
+            text = (f"{description.strip()}\n\nWrite {size} rows (batch {batch_no}). Make every row different "
+                    "from the others and from typical examples; vary the values across their whole range.")
+            prompts.append((text, None if seed is None else int(seed) + batch_no))
         with ThreadPoolExecutor(max_workers=max(1, int(concurrency))) as pool:
-            answers = list(pool.map(lambda p: call(system, p), prompts))  # in batch order
+            answers = list(pool.map(lambda p: call(system, p[0], seed=p[1]), prompts))  # in batch order
         before = len(collected)
         for text, tin, tout in answers:
             stats["requests"] += 1

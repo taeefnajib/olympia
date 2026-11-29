@@ -24,6 +24,8 @@ def config_model(p: Provider) -> type[BaseModel]:
         fields["api_key"] = (SecretStr, SecretStr(""))
     fields["base_url"] = (str, p.base_url)
     fields["model"] = (str, "")
+    fields["input_price"] = (float, 0.0)   # USD per million tokens, for cost estimates; 0 = unknown
+    fields["output_price"] = (float, 0.0)
     return create_model(f"{p.key.capitalize()}LlmConfig", **fields)
 
 
@@ -70,6 +72,9 @@ def make_connector(p: Provider) -> type[ConnectorBase]:
     fields["model"] = ui("Default model", help=(p.model_hint + ". " if p.model_hint else "")
                          + "Used when a node or Oly doesn't pick one; Test connection lists the models you can use")
     fields["base_url"] = ui("API base URL", help=p.base_url_help or "Change it only for a proxy or a compatible gateway")
+    price_help = ("OpenRouter's own prices are used when empty. " if p.key == "openrouter" else "") +         "Your price per million tokens (USD), for the cost estimates the LLM nodes log; 0 = unknown"
+    fields["input_price"] = ui("Input price / 1M tokens", min=0, step=0.01, help=price_help)
+    fields["output_price"] = ui("Output price / 1M tokens", min=0, step=0.01)
     return connector(f"llm_{p.key}", label=p.label, category="model_provider",
                      description=f"{p.description} Data goes to {p.label} only when a node or Oly uses this connection."
                      if p.needs_key else p.description,

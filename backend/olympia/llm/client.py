@@ -122,6 +122,22 @@ def list_models(ep: Endpoint, timeout: float = 20.0) -> list[str]:
     return sorted(set(ids))
 
 
+def openrouter_prices(ep: Endpoint, model: str, timeout: float = 20.0) -> tuple[float, float] | None:
+    """OpenRouter publishes each model's price in its model list (USD per token): per million tokens, or None."""
+    try:
+        data = _request(ep, "GET", "models", timeout=timeout)
+    except LLMError:
+        return None
+    for item in data.get("data", []):
+        if isinstance(item, dict) and item.get("id") == model:
+            pricing = item.get("pricing") or {}
+            try:
+                return float(pricing.get("prompt", 0)) * 1e6, float(pricing.get("completion", 0)) * 1e6
+            except (TypeError, ValueError):
+                return None
+    return None
+
+
 def complete(ep: Endpoint, model: str, messages: list[dict[str, str]], system: str = "", temperature: float | None = None,
              max_tokens: int = 1024, timeout: float = 120.0, retries: int = 2) -> Completion:
     """One chat completion. ``messages`` are ``{"role": "user" | "assistant", "content": "..."}``."""

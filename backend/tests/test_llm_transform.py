@@ -168,3 +168,51 @@ def test_synthetic_errors_and_stop(mock_url):
         _synth({"connection": "mock", "columns": COLUMNS, "rows": 30, "batch_size": 10}, cancelled=True)
     with pytest.raises(ValueError, match="set a default model in Settings"):
         _synth({"columns": COLUMNS})
+
+
+# ---- saved answers, cost estimates, seeds ------------------------------------------------------------------
+
+def test_saved_answers_mean_only_new_rows_cost_tokens(mock_url):
+    _connect(mock_url)
+    config = {"connection": "mock", "prompt": "Summarise: {review}"}
+    first = LlmTransformHandler()(_ctx(config, REVIEWS))
+    assert len(llm_mock.MockLlm.calls) == 4 and "answers_reused" not in first.metrics
+    again = LlmTransformHandler()(_ctx(config, REVIEWS))
+    assert len(llm_mock.MockLlm.calls) == 4 and again.metrics["answers_reused"] == 4.0 and again.metrics["input_tokens"] == 0
+    pd.testing.assert_frame_equal(again.outputs[0], first.outputs[0])
+    edited = pd.concat([REVIEWS, pd.DataFrame({"review": ["a new one"], "stars": [3]}, index=[11])])
+    res = LlmTransformHandler()(_ctx(config, edited))
+    assert len(llm_mock.MockLlm.calls) == 5 and res.metrics["answers_reused"] == 4.0  # only the new row was asked
+    LlmTransformHandler()(_ctx({**config, "temperature": 0.5}, REVIEWS))  # another setting: other answers
+    assert len(llm_mock.MockLlm.calls) == 9
+    LlmTransformHandler()(_ctx({**config, "reuse_answers": False}, REVIEWS))
+    assert len(llm_mock.MockLlm.calls) == 13
+    info = client.get("/api/settings/ai").json()["answer_cache"]
+    assert info["entries"] == 9 and info["size_kb"] > 0
+    assert client.delete("/api/settings/ai/cache").json()["entries"] == 0
+    LlmTransformHandler()(_ctx(config, REVIEWS))
+    assert len(llm_mock.MockLlm.calls) == 17
+
+
+def test_cost_estimates_use_your_prices_or_openrouters(mock_url):
+    res = client.put("/api/connections", json={"name": "priced", "type": "llm_openai", "config": {
+        "api_key": llm_mock.KEY, "base_url": f"{mock_url}/openai", "model": "mock-1", "input_price": 3.0, "output_price": 15.0}})
+    assert res.status_code == 200
+    out = LlmTransformHandler()(_ctx({"connection": "priced", "prompt": "{review}"}, REVIEWS))
+    assert out.metrics["estimated_cost_usd"] == pytest.approx((40 * 3.0 + 16 * 15.0) / 1e6)
+    _connect(mock_url)  # no prices: no estimate
+    assert "estimated_cost_usd" not in LlmTransformHandler()(_ctx({"connection": "mock", "prompt": "x {review}"}, REVIEWS)).metrics
+    _connect(mock_url, "router", "llm_openrouter", "openai")  # OpenRouter publishes prices in its model list
+    routed = LlmTransformHandler()(_ctx({"connection": "router", "prompt": "y {review}"}, REVIEWS))
+    assert routed.metrics["estimated_cost_usd"] == pytest.approx((40 * 2.0 + 16 * 8.0) / 1e6)
+
+
+def test_seeds_go_to_providers_that_take_them(mock_url):
+    _connect(mock_url)
+    _synth({"connection": "mock", "description": "Seeded", "columns": COLUMNS, "rows": 10, "batch_size": 5, "seed": 100})
+    assert sorted(c["body"]["seed"] for c in llm_mock.MockLlm.calls) == [101, 102]  # a different seed per batch
+    _synth({"connection": "mock", "description": "Unseeded", "columns": COLUMNS, "rows": 5, "batch_size": 5})
+    assert "seed" not in llm_mock.MockLlm.calls[-1]["body"]
+    _connect(mock_url, "claude", "llm_anthropic", "anthropic")
+    _synth({"connection": "claude", "description": "Claude", "columns": COLUMNS, "rows": 5, "batch_size": 5, "seed": 7})
+    assert "seed" not in llm_mock.MockLlm.calls[-1]["body"]  # Anthropic's API takes no seed

@@ -13,6 +13,8 @@ export interface AiProvider {
 }
 
 export interface AiDefault { connection: string; model: string }
+/** The saved model answers the LLM nodes reuse (a local SQLite file). */
+export interface AnswerCache { entries: number; size_kb: number }
 export interface AiTryResult { text: string; model: string; input_tokens: number | null; output_tokens: number | null; seconds: number }
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
@@ -30,7 +32,8 @@ const json = (method: string, data: unknown): RequestInit => ({
 })
 
 export const settingsApi = {
-  ai: () => call<AiDefault & { providers: AiProvider[] }>('/api/settings/ai'),
+  ai: () => call<AiDefault & { providers: AiProvider[]; answer_cache: AnswerCache }>('/api/settings/ai'),
+  clearAnswers: () => call<AnswerCache>('/api/settings/ai/cache', { method: 'DELETE' }),
   setDefault: (value: AiDefault) => call<AiDefault>('/api/settings/ai', json('PUT', value)),
   tryPrompt: (connection: string, prompt: string, model = '') =>
     call<AiTryResult>('/api/settings/ai/try', json('POST', { connection, model, prompt })),
