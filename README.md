@@ -175,6 +175,15 @@ npm run dev
 5. **Export code** — click **Export Code** in the top bar to download a standalone Python script, a Jupyter notebook (one cell per node), the pipeline JSON, or an Airflow DAG / Dagster job. The code needs only the libraries it imports, follows your graph exactly, and is tested to produce the same results as running the pipeline in Olympia. Plots are saved as PNG files next to the script.
 6. **Save / Load** — click **Save** (or `Ctrl/⌘ + S`) and enter a file path; **Load** opens a saved `.olympia` file or one from your library.
 
+### AI models (Settings)
+
+Click the **⚙ Settings** button in the top bar, then **AI models**, to connect the language models Olympia can use: Claude (Anthropic), OpenAI, Gemini, Grok (xAI), OpenRouter, DeepSeek, GLM (Zhipu / Z.ai) and Ollama (models on your own machine; no key, nothing leaves it). Nothing extra to install.
+
+- **＋ Connect** a provider, paste its API key (stored in your OS keychain, or an `env://VAR` reference) and press **Test connection**: it checks the key and lists the models you can use, which then appear in the model field.
+- **Default model** is the connection and model Oly, the workflow assistant, will use. LLM nodes can pick another connection.
+- **Try it** sends a prompt and shows the answer, the time it took and the tokens used.
+- Data goes to a provider only when a node or Oly uses its connection. Change *API base URL* for a proxy, Z.ai outside mainland China, or Ollama on another machine.
+
 ### Connections (databases)
 
 Click **Connections** in the top bar to save a database connection (PostgreSQL, MySQL/MariaDB, SQLite, DuckDB, SQL Server, or any SQLAlchemy URL), then use the **SQL Query** node to pull data from it.

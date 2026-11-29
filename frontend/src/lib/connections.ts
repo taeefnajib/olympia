@@ -50,4 +50,6 @@ export const connectionsApi = {
   remove: (name: string) => call<{ ok: boolean }>(`/api/connections/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   test: (type: string, config: Record<string, unknown>, name?: string) =>
     call<TestResult>('/api/connections/test', json('POST', { type, config, name })),
+  resources: (name: string) =>
+    call<{ resources: { path: string; name: string; kind: string }[] }>(`/api/connections/${encodeURIComponent(name)}/resources`).then(r => r.resources),
 }
