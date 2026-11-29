@@ -60,6 +60,16 @@ class MockLlm(BaseHTTPRequestHandler):
 
     @staticmethod
     def answer(system: str, user: str, first_time: bool) -> str:
+        if "JSON array" in system:  # LLM Synthetic Data
+            import re
+            size, batch = (int(x) for x in re.search(r"Write (\d+) rows \(batch (\d+)\)", user).groups())
+            tag = 0 if "DUPES" in user else batch
+            rows = [{"name": f"p{tag}-{i}", "age": 20 + i, "plan": "pro" if i % 2 else "free", "spend": 10.5 * i, "active": i % 2 == 0}
+                    for i in range(size)]
+            if "DIRTY" in user and size >= 3:
+                rows[0]["age"] = "old"     # not a number: rejected
+                rows[-1]["plan"] = "gold"  # not an option: rejected
+            return "Here are the rows:\n" + json.dumps(rows)
         if "JSON object" not in system:
             return f"echo: {user}"
         if "BROKEN" in user or ("ONCE" in user and first_time and "rejected" not in user):
