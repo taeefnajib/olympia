@@ -398,23 +398,3 @@ class PcaHandler:
                              replay={"kind": "pca", "pca": pca, "cols": list(num_X.columns), "target": target_col if has_target else None})
 
 
-@node(
-    "embedding", label="Embedding Generator", category="feature",
-    description="Generate embeddings for text or categories",
-    inputs=[Port("dataset", "dataset")],
-    outputs=[Port("dataset", "dataset")],
-    fields={
-        "col": ui("Column", widget="text"),
-        "dim": ui("Dimensions", widget="number"),
-    },
-    export_note="Not implemented yet.",
-    available=False, unavailable_reason="Not implemented yet: embeddings arrive with the deep learning plugins (roadmap phase 3).",
-)
-class EmbeddingHandler:
-    class Config(BaseModel):
-        col: str = 'text'
-        dim: int = 128
-
-    def __call__(self, ctx: ExecutionContext) -> HandlerResult:
-        raise NotImplementedError("Not implemented yet: embeddings arrive with the deep learning plugins (roadmap phase 3).")
-

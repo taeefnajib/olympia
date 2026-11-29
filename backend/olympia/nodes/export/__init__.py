@@ -4,9 +4,9 @@
 Templates are pure functions of the node's values (see olympia/core/codegen.py for what they receive) and
 mirror the node's handler: the exported script must compute what Olympia computed.
 """
-from olympia.nodes.export import batch, calibration, data, drift, evaluate, gates, io, models, neural, series, stats
+from olympia.nodes.export import batch, calibration, data, drift, evaluate, gates, io, models, neural, series, stats, text
 from olympia.nodes.export.common import Template
 
-EXPORT: dict[str, Template] = {**data.EXPORT, **models.EXPORT, **evaluate.EXPORT, **io.EXPORT, **calibration.EXPORT, **stats.EXPORT, **neural.EXPORT, **series.EXPORT, **gates.EXPORT, **drift.EXPORT, **batch.EXPORT}
+EXPORT: dict[str, Template] = {**data.EXPORT, **models.EXPORT, **evaluate.EXPORT, **io.EXPORT, **calibration.EXPORT, **stats.EXPORT, **neural.EXPORT, **text.EXPORT, **series.EXPORT, **gates.EXPORT, **drift.EXPORT, **batch.EXPORT}
 
 __all__ = ["EXPORT", "Template"]
