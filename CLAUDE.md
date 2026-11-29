@@ -130,7 +130,7 @@ This is what the frontend sends to `POST /api/pipelines/run` and what's saved as
         "encoding": "utf-8"
       },
       // v2, all optional: execution policy
-      "timeout_s": 120,             // overrides OLYMPIA_NODE_TIMEOUT_S
+      "timeout_s": 120,             // overrides the node type's default (@node(timeout_s=...)), else OLYMPIA_NODE_TIMEOUT_S
       "retry": { "max_attempts": 3, "backoff_s": 2 },
       "cache": true,                // false = always re-run (live data)
       "runtime": null,              // null/"python" = local worker; "ray" / "ray:<connection>"; "k8s:<connection>"; "runner:<connection>"

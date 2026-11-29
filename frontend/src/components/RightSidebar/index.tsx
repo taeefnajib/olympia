@@ -105,7 +105,7 @@ function Inspector({ nodeId, nodeType, config, onRunFrom }: { nodeId: string; no
 
       <div style={{ flex: 1, overflowY: 'auto' }}>
         {inspectorTab === 'settings' && <SettingsTab spec={spec} config={config} nodeId={nodeId} onChange={updateConfig} />}
-        {inspectorTab === 'settings' && <ExecutionPolicy nodeId={nodeId} />}
+        {inspectorTab === 'settings' && <ExecutionPolicy nodeId={nodeId} defaultTimeout={spec?.timeout_s ?? null} />}
         {inspectorTab === 'preview'  && <OutputActions nodeId={nodeId} nodeType={nodeType} />}
         {inspectorTab === 'preview'  && <PreviewTab preview={preview} />}
         {inspectorTab === 'logs'     && <LogsTab logs={logs} />}

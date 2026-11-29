@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from olympia.core.handler import ExecutionContext, HandlerResult
+from olympia.core.registry import node_timeout
 from olympia.runtime import remote
 from olympia.schemas.pipeline import NodeSpec, Resources
 
@@ -191,7 +192,7 @@ def run(node: NodeSpec, ctx: ExecutionContext, connection: str) -> HandlerResult
         if ctx.run_id not in _SHIPPED:
             _SHIPPED[ctx.run_id] = store.put(f"{ctx.run_id}/olympia-code.zip", olympia_zip())
         command.append(_SHIPPED[ctx.run_id])
-    deadline = node.timeout_s or settings.node_timeout_s
+    deadline = node_timeout(node.type, node.timeout_s)
     labels = {"app.kubernetes.io/managed-by": "olympia", "olympia/run": ctx.run_id[:63],
               "olympia/node": re.sub(r"[^A-Za-z0-9_.-]", "-", ctx.node_id)[:63]}
     batch, core = kube.clients(cfg)  # type: ignore[arg-type]

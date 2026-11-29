@@ -16,6 +16,7 @@ import structlog
 
 from olympia.config import settings
 from olympia.core.events import EventBroker, broker as default_broker
+from olympia.core.registry import node_timeout
 from olympia.runtime.worker import worker_main
 from olympia.schemas.events import ErrorPayload, NodeFinish, NodeLog, NodeStart, RunFinish, RunInfo
 from olympia.schemas.pipeline import PipelineSpec
@@ -139,7 +140,7 @@ async def execute(
             "spec": spec.model_dump_json(), "run_id": run_id,
             "start_from": start_from, "data_dir": str(settings.data_dir),
         })
-        timeouts = {n.id: n.timeout_s or settings.node_timeout_s for n in spec.nodes}
+        timeouts = {n.id: node_timeout(n.type, n.timeout_s) for n in spec.nodes}
         await _supervise(worker, run_id, event_broker, log, timeouts)
     finally:
         _stop(worker)

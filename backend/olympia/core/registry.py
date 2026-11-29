@@ -54,3 +54,11 @@ def get_meta(node_type: str) -> NodeMeta:
         raise KeyError(f"Unknown node type: {node_type!r}")
     return NODE_META[node_type]
 
+
+def node_timeout(node_type: str, explicit: int | None) -> int:
+    """Seconds a node may run: its own setting, else its type's default (``@node(timeout_s=...)``, for nodes
+    that are slow by nature, like fine-tuning), else ``OLYMPIA_NODE_TIMEOUT_S``."""
+    from olympia.config import settings
+    meta = NODE_META.get(node_type)
+    return explicit or (meta.timeout_s if meta is not None else None) or settings.node_timeout_s
+

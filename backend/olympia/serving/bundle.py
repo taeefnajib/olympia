@@ -74,6 +74,15 @@ def training_source(spec: PipelineSpec, node_id: str) -> tuple[str, int]:
     raise BundleError("Couldn't find the training data for this model (no X_train input upstream)")
 
 
+def _free_text(s: pd.Series) -> bool:
+    """Prose rather than categories: mostly distinct values, or long ones."""
+    if not len(s):
+        return False
+    text = s.astype(str)
+    distinct = text.nunique()
+    return bool((distinct > 20 and distinct > 0.5 * len(text)) or text.str.len().median() >= 40)
+
+
 def feature_schema(X: pd.DataFrame) -> list[dict[str, Any]]:
     """Each feature's name, kind and a typical value (median / most frequent: never a real row)."""
     out = []
@@ -86,6 +95,8 @@ def feature_schema(X: pd.DataFrame) -> list[dict[str, Any]]:
             example = round(float(s.median()), 6) + 0.0 if len(s) else 0.0  # no float noise like -1.98e-16 (+0.0 drops -0.0)
             if pd.api.types.is_integer_dtype(X[c]):
                 example = round(example)
+        elif _free_text(s):  # the most frequent "value" of free text is somebody's real text: never copy it
+            kind, example = "text", "Example text"
         else:
             kind, example = "category", str(s.mode().iloc[0]) if len(s) else ""
         out.append({"name": str(c), "kind": kind, "dtype": str(X[c].dtype), "example": example})

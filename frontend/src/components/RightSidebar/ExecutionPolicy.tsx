@@ -23,7 +23,7 @@ export function cleanResources(r: NonNullable<NodePolicy['resources']>): NodePol
 }
 
 /** Per-node execution policy (workflow spec v2): where it runs, resources, timeout, retries, caching. */
-export function ExecutionPolicy({ nodeId }: { nodeId: string }) {
+export function ExecutionPolicy({ nodeId, defaultTimeout = null }: { nodeId: string; defaultTimeout?: number | null }) {
   const policy = usePipelineStore(s => s.nodes.find(n => n.id === nodeId)?.policy) ?? {}
   const update = usePipelineStore(s => s.updateNodePolicy)
   const isSet = policy.timeout_s != null || policy.retry != null || policy.cache === false || !!policy.runtime || !!policy.resources
@@ -74,7 +74,7 @@ export function ExecutionPolicy({ nodeId }: { nodeId: string }) {
           <div style={hint}>{onRay ? 'Reserved on the Ray cluster for this node.' : onK8s ? "The pod's requests and limits (GPUs as nvidia.com/gpu)." : onRunner ? 'Advisory on a runner (it runs a fixed number of jobs at once).' : 'Advisory on the local worker; enforced when the node runs on Ray or Kubernetes.'}</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <label style={label}>Timeout (seconds)</label>
-            <input style={input} type="number" min={1} placeholder="default (OLYMPIA_NODE_TIMEOUT_S)"
+            <input style={input} type="number" min={1} placeholder={defaultTimeout ? `default for this node: ${defaultTimeout}` : "default (OLYMPIA_NODE_TIMEOUT_S)"}
               value={policy.timeout_s ?? ''} onChange={e => set({ timeout_s: e.target.value === '' ? null : Math.max(1, Number(e.target.value)) })} />
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
