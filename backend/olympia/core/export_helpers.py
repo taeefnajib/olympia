@@ -75,6 +75,8 @@ HELPERS: dict[str, object] = {
     "_StackingEnsemble": lambda: _class_source("olympia.nodes.ensemble._StackingEnsemble"),
     **{name: (lambda n=name: _class_source(f"olympia.nodes.neural_core.{n}")) for name in (
         "_TorchMLP", "_TorchMLPClassifier", "_TorchMLPRegressor")},  # base class first
+    **{name: (lambda n=name: _class_source(f"olympia.nodes.hf_core.{n}")) for name in (
+        "_olympia_embed", "_olympia_embedding_table")},
     "_olympia_tuning_scores": lambda: _class_source("olympia.nodes.calibration._olympia_tuning_scores"),
     "_olympia_threshold": lambda: _class_source("olympia.nodes.calibration._olympia_threshold"),
     **{name: (lambda n=name: _class_source(f"olympia.nodes.forecast_core.{n}")) for name in (
@@ -98,6 +100,7 @@ HELPERS: dict[str, object] = {
 HELPER_DEPS: dict[str, list[str]] = {
     "_StatsOLS": ["_StatsBase"], "_StatsLogit": ["_StatsBase"],
     "_TorchMLPClassifier": ["_TorchMLP"], "_TorchMLPRegressor": ["_TorchMLP"],
+    "_olympia_embedding_table": ["_olympia_embed"],
     "_olympia_series": ["_olympia_date_col"], "_olympia_ts_split": ["_olympia_date_col"],
     "_olympia_forecast_table": ["_olympia_series", "_olympia_season", "_olympia_forecast", "_olympia_forecast_metrics"],
     "_olympia_backtest_table": ["_olympia_series", "_olympia_season", "_olympia_forecast", "_olympia_forecast_metrics"],

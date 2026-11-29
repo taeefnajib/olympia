@@ -306,6 +306,21 @@ def test_pytorch_networks(tmp_path: Path):
     assert ns["report_nnr_m"]["r2"] > 0.5
 
 
+def test_text_embeddings(tmp_path: Path, tiny_text_model: Path):
+    rng = np.random.default_rng(3)
+    good, bad = "good great fun loved brilliant wonderful best".split(), "bad awful boring hated terrible worst dull".split()
+    rows = [{"review": f"the movie was {' '.join(rng.choice(words, 3))}", "label": label}
+            for _ in range(60) for words, label in ((good, 1), (bad, 0))]
+    pd.DataFrame(rows).to_csv(tmp_path / "reviews.csv", index=False)
+    g = G()
+    g.n("csv", "csv_loader", path=str(tmp_path / "reviews.csv"))
+    g.n("emb", "embedding", col="review", model=str(tiny_text_model), batch_size=16); g.e("csv", "emb")
+    g.n("tt", "train_test", target_col="label", stratify=True); g.e("emb", "tt")
+    g.model("lr", "log_reg", "tt")
+    ns = run_both(g.spec(), tmp_path)
+    assert ns["df_emb"].shape == (120, 17) and ns["report_lr_m"]["accuracy"] > 0.7
+
+
 def test_forecasting_nodes(tmp_path: Path):
     g = G()
     g.n("csv", "csv_loader", path=str(BACKEND / "timeseries_data.csv"))
@@ -434,6 +449,8 @@ def test_every_template_is_exercised():
     templated = {t for t, m in NODE_META.items() if m.code is not None and not t.startswith("test_plugin")}
     if importlib.util.find_spec("torch") is None:  # an optional extra; test_pytorch_networks is skipped without it
         elsewhere |= {"torch_mlp", "torch_mlp_reg"}
+    if importlib.util.find_spec("transformers") is None:  # test_text_embeddings is skipped without the extra
+        elsewhere |= {"embedding"}
     missing = templated - COVERED - elsewhere
     assert not missing, f"no equivalence test for: {sorted(missing)}"
 

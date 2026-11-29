@@ -299,6 +299,16 @@ Tables over 100,000 rows are profiled on a random sample, and the header says so
 - **Neural Network** and **Neural Network Regressor (PyTorch)** (`uv sync --extra torch`): feed-forward networks with configurable hidden layers, activation, dropout, Adam/AdamW/SGD and weight decay. Features are standardised for you (they must be numeric, with no missing values). Connect `X_val`/`y_val` and set *Early stopping rounds* to stop when the validation loss stops improving and keep the best epoch's weights; the Logs tab shows the loss as it trains, and **Stop** interrupts training. *Device: auto* uses a GPU when PyTorch sees one (only CPU runs are reproducible bit for bit). The exported script contains the same small network class, so it trains identically.
 - **HP Tuning Config → Optuna** (`uv sync --extra optuna`): smarter search than grid or random. A value list of more than three numbers (`10-200`) is searched as a range; each trial is cross-validated and shown in the Logs tab.
 
+### Text embeddings (Hugging Face)
+
+Install the extra once: `cd backend && uv sync --extra transformers` (Hugging Face Transformers and PyTorch). Then use the **Text Embeddings** node to turn a text column into numbers any model can learn from:
+
+- Pick the **Text column** and a **Model**: any Hugging Face Hub encoder (the default, `sentence-transformers/all-MiniLM-L6-v2`, is small and good; BGE, E5 and other BERT-style models work too) or a local folder. The first use downloads the model to `~/.cache/huggingface`; after that it works offline. Private or gated models read `HF_TOKEN` from the environment.
+- The output replaces the text column with one column per dimension (`emb_0`, `emb_1`, …; 384 for MiniLM), ready for a Train/Test Split and any model, Clustering or PCA. *Keep text column* keeps it alongside.
+- *Pooling* `mean` with *Normalize* on is what sentence-transformers models expect; `cls` takes the first token's vector. Pin a **Revision** (a commit hash) so results can't change when the model is updated on the Hub.
+- The Logs tab shows progress and **Stop** interrupts it. Large datasets or big models may need a longer node timeout (*Execution settings*) on the first run, while the model downloads.
+- The exported script embeds the same way (the helper is included in it). Deployed models don't replay this step yet: a model trained on embeddings expects the `emb_*` columns in requests.
+
 ### Experiment tracking and model registry (MLflow)
 
 Install the extra once: `cd backend && uv sync --extra mlflow`. Then click **Tracking off** in the top bar to turn tracking on for the pipeline.
@@ -405,7 +415,7 @@ cd backend
 uv run pytest
 ```
 
-Optional extras (`mlflow`, `automl`, `catboost`, `optuna`, `api`, `stats`, `monitoring`, `torch`) have their own tests, which are skipped when the extra isn't installed: `uv sync --all-extras` runs everything.
+Optional extras (`mlflow`, `automl`, `catboost`, `optuna`, `api`, `stats`, `monitoring`, `torch`, `transformers`) have their own tests, which are skipped when the extra isn't installed: `uv sync --all-extras` runs everything.
 
 ```bash
 # Verbose output

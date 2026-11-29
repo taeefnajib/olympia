@@ -63,7 +63,9 @@ backend/olympia/
 │   ├── __init__.py           # imports all categories so they self-register
 │   ├── data.py               # csv/excel/json/db/api/synth/merge/sample
 │   ├── quality.py            # imputer/dup/outlier/type/validator
-│   ├── feature.py            # selector/ohe/label/scaler/featgen/tfidf/embedding/date/featimpsel/pca
+│   ├── feature.py            # selector/ohe/label/scaler/featgen/tfidf/date/featimpsel/pca
+│   ├── hf.py / hf_core.py    # Hugging Face: Text Embeddings (extra transformers)
+│   ├── neural.py / neural_core.py  # PyTorch neural networks (extra torch)
 │   ├── balance.py            # smote/under/over/classweight
 │   ├── split.py              # train_test/train_val_test/cv
 │   ├── model.py              # lin_reg/log_reg/dtree/rf/xgb/svm/knn/nb/mlp
@@ -399,6 +401,13 @@ Rules:
 - Training runs inside `torch.random.fork_rng`, seeded by `random_state`, so it is reproducible on the CPU and never moves PyTorch's global random state. Features are standardised with the training statistics; the regressor also standardises its target internally. The fitted network is kept on the CPU (`module_`) so it pickles and predicts anywhere.
 - Early stopping reuses the boosting nodes' `_fit` (X_val/y_val through `fit(..., eval_set=...)`; `patience` = *Early stopping rounds*) and restores the best epoch's weights.
 - Live logs and cancellation go through an `_on_epoch` attribute the handler sets for the fit and removes afterwards (it isn't a parameter, so `clone()` drops it and it is never pickled). On Stop it raises instead of returning a half-trained model, which the engine would otherwise cache.
+
+### Hugging Face Transformers
+
+- `nodes/hf.py` (extra `olympia-backend[transformers]`, which includes torch): `embedding` (Text Embeddings; the type id of the old stub, so old files load). The work is in `nodes/hf_core.py`: `_olympia_embed` (tokenize in batches, `AutoModel` last hidden state, mean pooling with the padding masked out or the first token, optional L2 normalisation) and `_olympia_embedding_table` (one `<prefix>_<i>` column per dimension in place of the text column). Both are self-contained and copied verbatim into exports; the handler passes `on_batch` for progress and raises on Stop.
+- `HF_HUB_DISABLE_TELEMETRY=1` is set (setdefault) before transformers loads, in the worker and in exported scripts. Models download to the user's Hugging Face cache; a local folder is fingerprinted by the cache like any input path. Tokens come from `HF_TOKEN` in the environment, never from node config.
+- Tests never download: the session fixture `tiny_text_model` (conftest) saves a random 16-dimension BERT and a tokenizer built from a word list. In transformers 5 the vocabulary is `BertTokenizer(vocab=...)`; `vocab_file=` is silently ignored (every token becomes `[UNK]`), which the fixture asserts against.
+- No replay step yet: a deployed model trained on embeddings expects the `emb_*` columns.
 
 ### Forecasting and clustering
 
