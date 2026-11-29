@@ -146,7 +146,7 @@ def test_every_provider_is_a_connector_with_only_what_it_needs():
     for key, p in PROVIDERS.items():
         spec = specs[f"llm_{key}"]
         assert spec["category"] == "model_provider" and spec["category_label"] == "Model providers"
-        assert [f["id"] for f in spec["config"]] == (["api_key", "model", "base_url"] if p.needs_key else ["model", "base_url"])
+        assert [f["id"] for f in spec["config"]] == (["api_key"] if p.needs_key else []) + ["model", "base_url", "input_price", "output_price"]
         assert spec["secret_fields"] == (["api_key"] if p.needs_key else [])
     assert not PROVIDERS["ollama"].needs_key and len(PROVIDERS) == 8
 

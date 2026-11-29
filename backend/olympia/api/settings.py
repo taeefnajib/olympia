@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from olympia.connectors.store import ConnectionError_, get_connection
 from olympia.llm import PROVIDERS, LLMError, complete, connect
+from olympia.llm import cache as answer_cache
 from olympia.plugins import load_plugins
 from olympia.storage import settings as store
 
@@ -40,7 +41,7 @@ def _bad(message: str, code: str) -> HTTPException:
 async def get_ai() -> dict[str, Any]:
     providers = [{"key": p.key, "connector": f"llm_{p.key}", "label": p.label, "description": p.description,
                   "needs_key": p.needs_key, "key_url": p.key_url, "model_hint": p.model_hint} for p in PROVIDERS.values()]
-    return {**store.get_ai(), "providers": providers}
+    return {**store.get_ai(), "providers": providers, "answer_cache": answer_cache.info()}
 
 
 @router.put("/ai")
@@ -71,3 +72,9 @@ async def try_ai(body: TryIn) -> dict[str, Any]:
         raise _bad(str(exc), "CONNECTION_NOT_FOUND") from exc
     except LLMError as exc:
         raise _bad(str(exc), "LLM_FAILED") from exc
+
+
+@router.delete("/ai/cache")
+async def clear_answers() -> dict[str, Any]:
+    """Forget every saved model answer (the LLM nodes ask the model again next time)."""
+    return await anyio.to_thread.run_sync(answer_cache.clear)
