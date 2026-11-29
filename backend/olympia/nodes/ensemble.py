@@ -16,12 +16,23 @@ class _VotingEnsemble:
         self.voting = voting
         self.weights = weights
 
+    @property
+    def classes_(self) -> np.ndarray | None:
+        """The members' classes (they must agree, which the node checks); None for members without classes."""
+        classes = getattr(self.estimators[0], "classes_", None)
+        return None if classes is None else np.asarray(classes)
+
     def predict(self, X: pd.DataFrame) -> np.ndarray:
+        classes = self.classes_
         if self.voting == "soft" and all(hasattr(e, "predict_proba") for e in self.estimators):
-            return np.argmax(self.predict_proba(X), axis=1)
+            best = np.argmax(self.predict_proba(X), axis=1)
+            return best if classes is None else classes[best]
         preds = np.array([e.predict(X) for e in self.estimators])
-        # majority vote per sample
-        return np.apply_along_axis(lambda col: np.bincount(col.astype(int)).argmax(), axis=0, arr=preds)
+        if classes is None:  # members without classes: integer labels, as before
+            return np.apply_along_axis(lambda col: np.bincount(col.astype(int)).argmax(), axis=0, arr=preds)
+        # majority vote per sample (ties: the first class), for any label type
+        votes = (preds[:, :, None] == classes[None, None, :]).sum(axis=0)
+        return classes[np.argmax(votes, axis=1)]
 
     def predict_proba(self, X: pd.DataFrame) -> np.ndarray:
         probas = np.array([e.predict_proba(X) for e in self.estimators])
@@ -58,6 +69,10 @@ class VotingHandler:
         if len(models) < 2:
             raise ValueError("Voting ensemble requires at least 2 connected model inputs")
         weights = [float(w) for w in cfg.weights.split(",") if w.strip()] if cfg.weights.strip() else None
+        labels = [list(getattr(m, "classes_", [])) for m in models]
+        if any(lab != labels[0] for lab in labels):
+            raise ValueError(f"The models were trained on different classes ({[lab[:5] for lab in labels]}); "
+                             "connect models trained on the same target")
         ensemble = _VotingEnsemble(models, voting=cfg.voting, weights=weights)
         ctx.logger.info("Voting ensemble created", voting=cfg.voting, n_models=len(models))
         return HandlerResult(outputs=[ensemble], preview=ModelPreview(summary=repr(ensemble)))
@@ -69,6 +84,11 @@ class _StackingEnsemble:
         self.base_models = base_models
         self.meta_model = meta_model
         self._fitted = False
+
+    @property
+    def classes_(self) -> np.ndarray | None:
+        classes = getattr(self.meta_model, "classes_", None)
+        return None if classes is None else np.asarray(classes)
 
     def _meta_features(self, X: pd.DataFrame) -> np.ndarray:
         parts = []

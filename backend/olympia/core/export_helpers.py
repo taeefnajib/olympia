@@ -78,7 +78,8 @@ HELPERS: dict[str, object] = {
     **{name: (lambda n=name: _class_source(f"olympia.nodes.hf_core.{n}")) for name in (
         "_olympia_embed", "_olympia_embedding_table")},
     "_HFTextClassifier": lambda: _class_source("olympia.nodes.hf_finetune_core._HFTextClassifier"),
-    "_olympia_onnx_export": lambda: _class_source("olympia.nodes.onnx_core._olympia_onnx_export"),
+    **{name: (lambda n=name: _class_source(f"olympia.nodes.onnx_core.{n}")) for name in (
+        "_olympia_onnx_relabel", "_olympia_onnx_graph", "_olympia_onnx_text_graph", "_olympia_onnx_export")},
     "_olympia_tuning_scores": lambda: _class_source("olympia.nodes.calibration._olympia_tuning_scores"),
     "_olympia_threshold": lambda: _class_source("olympia.nodes.calibration._olympia_threshold"),
     **{name: (lambda n=name: _class_source(f"olympia.nodes.forecast_core.{n}")) for name in (
@@ -103,6 +104,8 @@ HELPER_DEPS: dict[str, list[str]] = {
     "_StatsOLS": ["_StatsBase"], "_StatsLogit": ["_StatsBase"],
     "_TorchMLPClassifier": ["_TorchMLP"], "_TorchMLPRegressor": ["_TorchMLP"],
     "_olympia_embedding_table": ["_olympia_embed"],
+    "_olympia_onnx_export": ["_olympia_onnx_graph", "_olympia_onnx_text_graph"],
+    "_olympia_onnx_graph": ["_olympia_onnx_relabel"], "_olympia_onnx_text_graph": ["_olympia_onnx_relabel"],
     "_olympia_series": ["_olympia_date_col"], "_olympia_ts_split": ["_olympia_date_col"],
     "_olympia_forecast_table": ["_olympia_series", "_olympia_season", "_olympia_forecast", "_olympia_forecast_metrics"],
     "_olympia_backtest_table": ["_olympia_series", "_olympia_season", "_olympia_forecast", "_olympia_forecast_metrics"],
