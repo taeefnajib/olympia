@@ -233,7 +233,7 @@ async def execute(spec: PipelineSpec, run_id: str, broker: EventBroker,
 
 Key requirements:
 - **Node code never runs in the API process.** Handlers, `custom_code` included, run in the worker. Don't import or call handlers from API routes.
-- **Cancellation** is cooperative first: the worker checks a flag between nodes, and handlers can poll `ctx.cancelled()`. If the in-flight node hasn't finished `CANCEL_GRACE_S` after Stop, the supervisor kills the worker and reports the node as cancelled.
+- **Cancellation** is cooperative first: the worker checks a flag between nodes, and handlers can poll `ctx.cancelled()`. If the in-flight node hasn't finished `CANCEL_GRACE_S` after Stop, the supervisor kills the worker and reports the node as cancelled. A result that comes back after Stop is discarded, never cached (a handler that stops early may return a partial result), and a handler that raises because of Stop ends the run `cancelled`, not `error`, without retries.
 - **Timeouts and crashes are user-visible errors**: a node over `OLYMPIA_NODE_TIMEOUT_S`, or a worker that dies (segfault, `os._exit`, out of memory), becomes `node_finish: error` + `run_finish: error`, and the run slot is freed.
 - **Logs**: `ctx.logger` is a `NodeLogger`; every call becomes a `node_log` WS event.
 - **Single run at a time.** A second `POST /run` while one is active returns 409.
