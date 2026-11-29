@@ -444,6 +444,13 @@ Rules:
 - `api/oly.py`: `POST /api/oly/chat {messages, spec, connection?, model?}` → `{reply, workflow | null, warnings, model, connection, input_tokens, output_tokens, attempts}`; `OLY_NOT_READY` when no model is set, `LLM_FAILED` for provider errors. Runs in the API process (a network call, not user code). `olympia.llm.resolve` is the shared connection/model fallback (nodes use it too).
 - Tests (`tests/test_oly.py`) play the model with `llm_mock.MockLlm.scripted`.
 
+### Tools in their own environment (Feast, Airbyte)
+
+- Feast and PyAirbyte pin versions Olympia can't share (pandas < 3; Airbyte also older DuckDB and pyarrow), and one uv lock covers every extra, so they are **not extras**: they run in a separate Python environment (decided 2026-11-29).
+- `isolated/env.py`: `resolve_python(tool, python, packages, ...)` takes the user's interpreter (a path or a virtualenv folder) or `ensure_env` creates `<data_dir>/envs/<tool>/` (uv when installed, else `venv` + `pip`; `olympia-env.json` records the packages and Python version, and only a change reinstalls). `run_job(python, script, args, inputs, log, cancelled)` writes `job.py`, `args.json` and `in_<name>.parquet` to a temp folder, runs `python -s job.py <dir>` (PYTHONPATH/PYTHONHOME/VIRTUAL_ENV removed), streams stdout (`{"log": ...}` lines unwrapped) to the node's log, kills the process on Stop, turns `error.json` into `JobError`, and reads `out_<name>.parquet` + `result.json`. `job_script(*sources, entry=...)` builds the script from self-contained helper sources plus a main, so the job needs no Olympia install. `EXTRA_PYTHONPATH` is the test seam.
+- `nodes/feast.py` (`feast_features`, `reusable=False`, `timeout_s=1800`): checks the repository and features, then runs `_olympia_feast_features` (`nodes/feast_core.py`, also copied into exports) in Feast's environment. Historical: the timestamp column is renamed to `event_timestamp` (UTC) for Feast and back. Online: `entity_rows` from the entity columns, features concatenated onto the input rows.
+- Tests (`tests/test_feast.py`) run real subprocesses with Olympia's Python and a stand-in `feast` package (`tests/stubs/feast`, a point-in-time join); `ensure_env` is tested with its commands recorded, never by downloading.
+
 ### Forecasting and clustering
 
 - Categories `forecast` ("Time Series") and `cluster` ("Clustering") are built in (`core/registry.py`); the frontend has `--cat-forecast` / `--cat-cluster`.

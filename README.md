@@ -240,6 +240,16 @@ Save a warehouse under **Connections → Warehouses**, then query it with the **
 
 **Test connection** connects and counts the tables in the default schema; the SQL Query node's table picker lists schemas, tables and views. Passwords, tokens and keys go to your OS keychain (or `env://VAR`). In exported code the SQL Query reads the connection's SQLAlchemy URL from an environment variable; the script's comment shows the URL's shape for that warehouse, with your non-secret settings filled in.
 
+### Feast feature store
+
+The **Feast Features** node adds features from a [Feast](https://feast.dev) feature repository to a table of entities:
+
+- *Values: historical* gives each row the feature values **as of its timestamp** (point-in-time correct, from the offline store): training data without leakage. Connect a table with the entity keys and a timestamp column.
+- *Values: online* gives the latest values from the online store, keyed by the entity columns: for scoring.
+- Name the features (`driver_stats:conv_rate, driver_stats:avg_trips`) or a *Feature service* from the repository.
+
+**Feast runs in its own Python environment**, because it needs pandas < 3 and Olympia uses pandas 3. Give *Python with Feast* (your feature repository's virtualenv, so the Feast version matches your registry), or leave it empty and Olympia creates one on first use in `~/.olympia/envs/feast` (this needs the internet once; set *Feast package* to e.g. `feast==0.40.1` to pin a version). Tables pass between the two as Parquet files. The exported script calls Feast directly, so run it where Feast is installed.
+
 ### Files, SQL and cloud storage
 
 - **Parquet Loader** reads a Parquet file or a folder of Parquet files (a partitioned dataset); pick columns to read only what you need.

@@ -499,7 +499,8 @@ def test_every_template_is_exercised():
     """Runs last: every node type with an export template appeared in an equivalence pipeline above,
     except the ones that need external services or an extra (tested in their own modules)."""
     elsewhere = {"db_connector", "storage_loader", "automl", "mlflow_register", "mlflow_load", "transformer_load",
-                 "saas_fetch"}  # saas_fetch: tests/test_saas.py (needs its mock servers)
+                 "saas_fetch",  # saas_fetch: tests/test_saas.py (needs its mock servers)
+                 "feast_features"}  # tests/test_feast.py (runs in a separate environment; the export runs against a stand-in Feast)
     templated = {t for t, m in NODE_META.items() if m.code is not None and not t.startswith("test_plugin")}
     if importlib.util.find_spec("torch") is None:  # an optional extra; test_pytorch_networks is skipped without it
         elsewhere |= {"torch_mlp", "torch_mlp_reg"}
