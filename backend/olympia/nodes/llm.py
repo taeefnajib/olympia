@@ -25,23 +25,8 @@ CONNECTION_HELP = "An AI model connection (Settings -> AI models). Empty = the d
 
 def resolve_model(connection: str, model: str) -> tuple[Any, str, str]:
     """(endpoint, model, connection name) from a node's settings, falling back to the Settings default."""
-    from olympia.llm import LLMError, connect
-    from olympia.storage.settings import get_ai
-    name, chosen = connection.strip(), model.strip()
-    if not name:
-        default = get_ai()
-        name = default["connection"]
-        chosen = chosen or default["model"]
-        if not name:
-            raise ValueError("Choose an AI model connection, or set a default model in Settings -> AI models")
-    try:
-        ep, connection_model = connect(name)
-    except LLMError as exc:
-        raise ValueError(str(exc)) from exc
-    model_id = chosen or connection_model
-    if not model_id:
-        raise ValueError(f"Pick a model, or set a default model in the {name!r} connection")
-    return ep, model_id, name
+    from olympia.llm import resolve
+    return resolve(connection, model)
 
 
 REUSE_HELP = ("Answer rows (or batches) asked before from the saved answers instead of calling the model again: after an "
