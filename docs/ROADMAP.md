@@ -11,6 +11,7 @@ This file is the plan of record. Each phase ships something usable on its own. T
 3. **Reuse mature tools, build the experience.** Olympia builds the canvas, the workflow spec, the compiler, the plugin and connector SDKs and the UX. It integrates MLflow, DuckDB, SQLAlchemy, dlt, Optuna/FLAML, BentoML, Evidently, Feast, Ray and KServe instead of re-implementing them.
 4. **Visual-first, not visual-only.** Every node shows its configuration, the code it generates, its runtime and its logs. Every workflow exports to code that runs without Olympia.
 5. **Apache-2.0 core, bring-your-own-subscription connectors.** Paid products (Snowflake, Databricks, SageMaker, Pinecone, W&B, …) are connector plugins that use the user's credentials. Each connector records its license and the license of the library it wraps.
+6. **LLMs as tools, not a GenAI platform (2026-11-29).** Olympia uses language models to work with data and to build workflows: provider connections, an LLM Transform node, an LLM Synthetic Data node, and Oly, the workflow assistant. It does not add GenAI application building blocks (RAG, vector stores, LLM evaluation) for now.
 
 ## Where the prototype stands (audit, 2026-11-26)
 
@@ -61,7 +62,11 @@ Goal: make adding a node, connector or runtime a one-place change, and stop runn
 
 - Execution adapters: ✅ Ray (2026-11-29): a node's runtime (`ray`, `ray:<connection>`) runs it as a Ray task with its resources reserved, joblib work spreading over the cluster; Ray cluster connections. ✅ Kubernetes Jobs (2026-11-29): `k8s:<connection>` runs a node as a Job (resources as requests/limits, timeout as deadline, data through an artifact store, Olympia's code shipped). ✅ Remote runners (2026-11-29): `olympia-runner` serves another machine (token required, one process per job, streamed logs, cancellable); `runner:<connection>` runs a node there. ✅ KServe deployments (2026-11-29): push a bundle's image, deploy it as an InferenceService through a Kubernetes connection (follow it until Ready, update, delete) or download the manifest; bundles answer KServe's V1 protocol.
 - Deep learning nodes: ✅ PyTorch (2026-11-29): Neural Network classifier and regressor nodes (extra `torch`; hidden layers, dropout, Adam/AdamW/SGD, early stopping on X_val/y_val keeping the best epoch, live loss logs, Stop interrupts training, CPU or GPU), scikit-learn estimators so every downstream node, tuning and serving work unchanged; exportable and proven equivalent. ✅ Hugging Face text embeddings (2026-11-29): the Text Embeddings node (extra `transformers`) replaces the `embedding` stub: any Hub encoder or local folder, mean/CLS pooling, normalisation, revision pinning, progress and Stop, exportable and proven equivalent. ✅ Hugging Face fine-tuning (2026-11-29): the Fine-tune Text Classifier node (any Hub sequence-classification model; AdamW with warmup, early stopping keeping the best epoch, progress and Stop, an hour's default timeout through the new `@node(timeout_s=...)`) outputs a scikit-learn model that reads raw text, so evaluation nodes work and deployed endpoints take raw text; exportable and proven equivalent. ✅ ONNX export (2026-11-29): the ONNX Export node (extra `onnx`) writes scikit-learn models (with pipelines, calibration and decision thresholds), XGBoost, LightGBM, CatBoost and the PyTorch networks with one interface for all (`input` → `label`/`probabilities` or `variable`, feature names and classes in the metadata), then runs the file with ONNX Runtime and reports how closely it matches the model (a Quality Gate can require it); exportable and proven equivalent. Still to do: replaying embeddings in deployed models, ONNX for the fine-tuned text classifier and ensembles, ONNX models in Serving bundles.
-- GenAI: LLM provider connectors (OpenAI, Anthropic, Gemini, Bedrock, Azure OpenAI, Mistral, Ollama, vLLM) with token and cost tracking; RAG building blocks; vector stores (Qdrant, Chroma, pgvector, Milvus, Pinecone); LLM evaluation (groundedness, relevance).
+- LLMs and Oly (next, in this order):
+  - **LLM connections in Settings:** Claude (Anthropic), OpenAI, Gemini, Grok (xAI), OpenRouter, DeepSeek, GLM (Zhipu) and Ollama (local). Each is a connector (0.6): the API key goes to the OS keychain, *Test connection* checks it, and the model list comes from the provider. Ollama needs no key.
+  - **LLM Transform node:** takes a dataset and a prompt with `{column}` placeholders, runs it per row (in batches, with retries and a concurrency limit), and returns the dataset with the answer as new columns. The output can be free text or a declared set of fields (structured output: category, score, extracted values). Results are cached by prompt, model and row; logs show progress, tokens and estimated cost; Stop interrupts it. Exported as code that calls the same provider.
+  - **LLM Synthetic Data node:** generates a dataset from a prompt and a column schema (names, types, allowed values, row count), in batches with de-duplication and type validation, seeded where the provider allows. Exportable.
+  - **Oly, the workflow assistant:** a circular ✨ button opens a chat box above everything, with the rest of the app blurred. Describe a workflow and Oly builds it on the canvas, or ask for a change ("add a scaler before the model", "try LightGBM instead") and Oly edits the current one. Oly only uses registered node types, its result passes the same validation as a hand-built workflow, and every change is one undoable step that Oly explains. It uses an LLM connection the user chose and sends the workflow and the node catalogue, never the data.
 - Warehouses and SaaS: Snowflake, BigQuery, Databricks, Redshift; Airbyte connectors; Feast feature store.
 - Lineage: OpenLineage events; OpenMetadata integration.
 
@@ -71,10 +76,11 @@ Postgres metadata store, object storage for artifacts, Redis queue, a pool of ex
 
 ## Phase 5: Ecosystem
 
-Plugin index, AI-assisted workflow generation (output passes the same validator as hand-built workflows), notebook-to-workflow import, community nodes, a compatibility and license matrix.
+Plugin index, notebook-to-workflow import, community nodes, a compatibility and license matrix.
 
 ## Not doing (for now)
 
 - Rebuilding orchestration, tracking, serving or feature stores that mature projects already provide.
 - Cloud-hosted Olympia or an Olympia account. Every integration uses the user's own infrastructure and credentials.
 - Running user code in the API server process, in any phase.
+- GenAI application building blocks: RAG, vector stores, LLM evaluation (decision 6).
