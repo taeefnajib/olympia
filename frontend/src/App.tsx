@@ -15,6 +15,7 @@ import { CompareModal } from './components/modals/CompareModal'
 import { ServingModal } from './components/modals/ServingModal'
 import { SchedulesModal } from './components/modals/SchedulesModal'
 import { SettingsModal } from './components/modals/SettingsModal'
+import { OlyChat } from './components/Oly/OlyChat'
 import { Toaster } from './components/ui/Toast'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { useTheme } from './hooks/useTheme'
@@ -51,6 +52,7 @@ function AppInner() {
       {showServingModal && <ServingModal />}
       {showSchedulesModal && <SchedulesModal />}
       {showSettingsModal && <SettingsModal />}
+      <OlyChat />
       {profileTarget && <ProfileModal key={`${profileTarget.nodeId}:${profileTarget.port}`} />}
     </div>
   )

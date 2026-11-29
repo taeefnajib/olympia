@@ -175,6 +175,18 @@ npm run dev
 5. **Export code** — click **Export Code** in the top bar to download a standalone Python script, a Jupyter notebook (one cell per node), the pipeline JSON, or an Airflow DAG / Dagster job. The code needs only the libraries it imports, follows your graph exactly, and is tested to produce the same results as running the pipeline in Olympia. Plots are saved as PNG files next to the script.
 6. **Save / Load** — click **Save** (or `Ctrl/⌘ + S`) and enter a file path; **Load** opens a saved `.olympia` file or one from your library.
 
+### Oly, the workflow assistant
+
+Click the round **✨** button on the canvas (bottom right) to ask **Oly**. A chat opens above everything, with the app blurred behind it:
+
+- **Build:** "Build a classifier from churn.csv with a train/test split and metrics" puts the nodes on the canvas, connected and configured.
+- **Change:** "Add a scaler before the model", "Try LightGBM instead of the random forest", "Use 5-fold cross-validation" edit the workflow you have.
+- **Ask:** "What does this workflow do?" answers without changing anything.
+
+Each change is applied as **one undoable step**, listed under Oly's answer (added, removed and changed nodes, with old → new settings), with an **Undo** button while nothing else has changed since; Ctrl+Z works too. Your existing nodes never move; new ones are placed next to their neighbours.
+
+Oly uses the **default model** from Settings → AI models. It sends the model the workflow, the list of available nodes and your saved connections' names, **never your data or credentials**. Every proposal passes the same checks as a hand-built workflow (real node types and settings, compatible ports, no cycles); if the model gets something wrong, Oly asks it to fix it (twice at most), and otherwise changes nothing. It never invents file paths or column names: it tells you which settings to fill in.
+
 ### AI models (Settings)
 
 Click the **⚙ Settings** button in the top bar, then **AI models**, to connect the language models Olympia can use: Claude (Anthropic), OpenAI, Gemini, Grok (xAI), OpenRouter, DeepSeek, GLM (Zhipu / Z.ai) and Ollama (models on your own machine; no key, nothing leaves it). Nothing extra to install.

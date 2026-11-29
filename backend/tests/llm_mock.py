@@ -19,6 +19,7 @@ KEY = "sk-mock-key"
 class MockLlm(BaseHTTPRequestHandler):
     calls: ClassVar[list[dict]] = []
     seen: ClassVar[set[str]] = set()
+    scripted: ClassVar[list[str]] = []  # answers to give in order (Oly tests play the model with these)
     lock = threading.Lock()
 
     def log_message(self, *args: object) -> None:
@@ -60,6 +61,9 @@ class MockLlm(BaseHTTPRequestHandler):
 
     @staticmethod
     def answer(system: str, user: str, first_time: bool) -> str:
+        with MockLlm.lock:
+            if MockLlm.scripted:
+                return MockLlm.scripted.pop(0)
         if "JSON array" in system:  # LLM Synthetic Data
             import re
             size, batch = (int(x) for x in re.search(r"Write (\d+) rows \(batch (\d+)\)", user).groups())
@@ -88,3 +92,4 @@ def start() -> tuple[str, HTTPServer]:
 def reset() -> None:
     MockLlm.calls.clear()
     MockLlm.seen.clear()
+    MockLlm.scripted.clear()
