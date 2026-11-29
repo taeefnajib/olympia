@@ -86,7 +86,7 @@ def _train(ctx: ExecutionContext, cfg: TorchConfig, cls: type[_TorchMLP]) -> Han
             ctx.logger.info(f"Epoch {epoch}/{cfg.epochs}: train loss {record['train_loss']:.5f}{val}")
         return not ctx.cancelled()
 
-    model._on_epoch = on_epoch  # type: ignore[attr-defined]  # not a parameter: clone() and pickling drop it
+    model._on_epoch = on_epoch  # not a parameter: clone() and pickling drop it
     try:
         fitted, preview = _fit(ctx, model, cfg.early_stopping_rounds, _eval_fit)
     finally:

@@ -109,7 +109,7 @@ def test_models_pickle_clone_and_cross_validate():
 
 
 def test_missing_torch_gives_the_install_hint(monkeypatch):
-    import olympia.nodes.neural as neural
+    from olympia.nodes import neural
     monkeypatch.setattr(neural.importlib.util, "find_spec", lambda name: None)
     Xtr, _, ytr, *_ = _data()
     with pytest.raises(RuntimeError, match=r"olympia-backend\[torch\]"):
