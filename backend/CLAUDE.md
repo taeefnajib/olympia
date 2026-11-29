@@ -412,6 +412,14 @@ Rules:
 - `@node(timeout_s=...)` (`NodeMeta.timeout_s`, served in the node spec) is a node type's default timeout; `core/registry.node_timeout(type, explicit)` is the one place that resolves node setting → type default → `OLYMPIA_NODE_TIMEOUT_S` (the supervisor and the Kubernetes Job deadline use it). Fine-tuning declares 3600.
 - `serving/bundle.feature_schema` marks free text (mostly distinct values, or a median length of 40+ characters) as kind `text` with the example `"Example text"`: the "most frequent value" of prose is somebody's real text.
 
+### ONNX export
+
+- `nodes/onnx_export.py` (extra `olympia-backend[onnx]`: skl2onnx, onnxmltools, onnxruntime): `onnx_export` (`reusable=False`, it writes a file) takes a model and the features it takes and returns a report. The work is `_olympia_onnx_export` in `nodes/onnx_core.py`, self-contained and copied verbatim into exports.
+- One interface for every file: float input `input` (rows × features, `X`'s column order); outputs `label` + `probabilities` (classifiers, ZipMap off) or `variable`; `feature_names`, `classes`, `producer`, `model` as JSON in `metadata_props`.
+- Paths: Olympia's PyTorch networks through the legacy `torch.onnx.export(dynamo=False)` (standardisation, softmax and numeric labels in the graph; text labels give `probabilities` only), CatBoost through its own `save_model(format="onnx")` (input renamed, ZipMap removed), everything else through `skl2onnx.convert_sklearn` with the onnxmltools XGBoost/LightGBM converters registered and `target_opset={"": 17, "ai.onnx.ml": 3}` (onnxmltools can't write ai.onnx.ml 5).
+- The model is converted as a deep copy: `FrozenEstimator` is unwrapped (Calibration on a validation set, Decision Threshold), XGBoost boosters lose their feature names (the converter only reads `f0, f1, ...`). `FixedThresholdClassifier` converts its inner model and rebuilds `label` in the graph (`Gather` the positive column, `GreaterOrEqual` threshold, `Gather` the two labels), as scikit-learn decides.
+- The check runs the saved file in ONNX Runtime on up to `rows` rows: absolute difference for probabilities, relative (to max(1, |y|)) for regression, label agreement, `verified`. A mismatch is reported (and logged), not raised, so a Quality Gate decides.
+
 ### Forecasting and clustering
 
 - Categories `forecast` ("Time Series") and `cluster` ("Clustering") are built in (`core/registry.py`); the frontend has `--cat-forecast` / `--cat-cluster`.

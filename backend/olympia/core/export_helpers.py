@@ -78,6 +78,7 @@ HELPERS: dict[str, object] = {
     **{name: (lambda n=name: _class_source(f"olympia.nodes.hf_core.{n}")) for name in (
         "_olympia_embed", "_olympia_embedding_table")},
     "_HFTextClassifier": lambda: _class_source("olympia.nodes.hf_finetune_core._HFTextClassifier"),
+    "_olympia_onnx_export": lambda: _class_source("olympia.nodes.onnx_core._olympia_onnx_export"),
     "_olympia_tuning_scores": lambda: _class_source("olympia.nodes.calibration._olympia_tuning_scores"),
     "_olympia_threshold": lambda: _class_source("olympia.nodes.calibration._olympia_threshold"),
     **{name: (lambda n=name: _class_source(f"olympia.nodes.forecast_core.{n}")) for name in (

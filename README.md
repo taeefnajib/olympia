@@ -232,6 +232,15 @@ After a run, select a model node (or Pipeline Wrapper, Calibration, Decision Thr
 
 **It takes raw rows.** The service replays the pipeline's fitted preprocessing before predicting: Missing Value Imputer, Scaler, One-Hot / Label Encoder, Type Converter, Column Renamer / Selector, Feature Generator, Date Feature Extractor, Text Vectorizer, PCA, String Splitter, Feature Importance Selection and Outlier Detector in clip or flag mode, each with exactly what it learned in training. A **Data Merge** that enriches the data from another table (inner or left join, one row per key on the right) is replayed as a lookup: the service joins each request with that table as it was in training, which is saved in the bundle, so check it's something you're happy to ship. Steps that only shape the training data (removing duplicates or outliers, sampling, SMOTE and other balancing) are skipped. Before packaging, Olympia replays the chain on the training rows and checks that it reproduces the model's training features exactly; if it doesn't, or a step can't be replayed (Custom Code, Data Validator, an outer join…), the Serving window names the steps requests must already reflect.
 
+### ONNX: use a model outside Python
+
+Install the extra once: `cd backend && uv sync --extra onnx` (skl2onnx, onnxmltools and ONNX Runtime). The **ONNX Export** node writes a trained model as an [ONNX](https://onnx.ai) file, which ONNX Runtime runs from C#, Java, JavaScript, C++, mobile apps or Python, without scikit-learn or PyTorch:
+
+- Connect the model and the features it takes (`X_test` from a split works). It supports scikit-learn models (including Pipeline Wrap, Probability Calibration and Decision Threshold), XGBoost, LightGBM, CatBoost and the PyTorch neural networks. Features must be numeric: preprocessing nodes before the split aren't part of the file.
+- Every file has the same interface: one float input `input` of shape (rows, features) in the training column order, and the outputs `label` and `probabilities` (classifiers; one column per class) or `variable` (regressors). The feature names and classes are stored in the file's metadata. A PyTorch classifier with text labels outputs `probabilities` only.
+- **It checks the file:** ONNX Runtime runs it on up to *Rows to check* rows, and the report gives the largest difference from the model, label agreement and `verified` (1 when within *Tolerance*), so a **Quality Gate** can require it.
+- Not supported yet: statsmodels models, AutoML, Voting/Stacking ensembles, the fine-tuned text classifier (use `save_pretrained`). They fail with a message saying so.
+
 ### Quality gates, fairness and model cards
 
 - **Quality Gate** checks acceptance rules against the reports connected to it (Metrics, Fairness Check, drift detection…), one per line:
@@ -424,7 +433,7 @@ cd backend
 uv run pytest
 ```
 
-Optional extras (`mlflow`, `automl`, `catboost`, `optuna`, `api`, `stats`, `monitoring`, `torch`, `transformers`) have their own tests, which are skipped when the extra isn't installed: `uv sync --all-extras` runs everything.
+Optional extras (`mlflow`, `automl`, `catboost`, `optuna`, `api`, `stats`, `monitoring`, `torch`, `transformers`, `onnx`) have their own tests, which are skipped when the extra isn't installed: `uv sync --all-extras` runs everything.
 
 ```bash
 # Verbose output

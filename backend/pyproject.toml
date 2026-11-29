@@ -51,6 +51,7 @@ ray = ["ray[client]>=2.40"]  # run nodes on a Ray cluster (runtime "ray")
 k8s = ["kubernetes>=31.0"]  # run nodes as Kubernetes Jobs (runtime "k8s:<connection>")
 torch = ["torch>=2.4"]  # PyTorch neural network nodes (CPU wheels are enough; CUDA is used when present)
 transformers = ["transformers>=4.45", "torch>=2.4"]  # Hugging Face models: text embeddings, fine-tuning
+onnx = ["skl2onnx>=1.17", "onnxmltools>=1.12", "onnxruntime>=1.18"]  # ONNX Export node: scikit-learn, XGBoost, LightGBM, CatBoost, PyTorch
 dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.24.0",
