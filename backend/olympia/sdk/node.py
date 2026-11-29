@@ -92,6 +92,7 @@ class NodeMeta:
     available: bool = True
     unavailable_reason: str | None = None
     runtime: str = "python"
+    timeout_s: int | None = None  # default timeout for this node type; None = OLYMPIA_NODE_TIMEOUT_S
 
 
 class _EmptyConfig(BaseModel):
@@ -116,6 +117,7 @@ def node(
     unavailable_reason: str | None = None,
     runtime: str = "python",
     reusable: bool = True,
+    timeout_s: int | None = None,
 ) -> Callable[[H], H]:
     """Register a handler class as a node.
 
@@ -137,6 +139,7 @@ def node(
             config=getattr(cls, "Config", None), fields=dict(fields or {}),
             code=code, export_note=export_note,
             available=available, unavailable_reason=unavailable_reason, runtime=runtime, reusable=reusable,
+            timeout_s=timeout_s,
         )
         cls.meta = meta  # type: ignore[attr-defined]
         register_node(meta, cls())
@@ -247,6 +250,7 @@ def node_spec(meta: NodeMeta) -> dict[str, Any]:
         "reusable": meta.reusable,
         "unavailable_reason": meta.unavailable_reason,
         "runtime": meta.runtime,
+        "timeout_s": meta.timeout_s,
     }
 
 

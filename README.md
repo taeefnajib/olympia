@@ -309,6 +309,15 @@ Install the extra once: `cd backend && uv sync --extra transformers` (Hugging Fa
 - The Logs tab shows progress and **Stop** interrupts it. Large datasets or big models may need a longer node timeout (*Execution settings*) on the first run, while the model downloads.
 - The exported script embeds the same way (the helper is included in it). Deployed models don't replay this step yet: a model trained on embeddings expects the `emb_*` columns in requests.
 
+### Fine-tuning text classifiers (Hugging Face)
+
+With the same extra (`uv sync --extra transformers`), the **Fine-tune Text Classifier** node trains a transformer (DistilBERT by default; BERT, RoBERTa, DeBERTa and other Hub models work) to classify a text column:
+
+- Connect `X_train`/`y_train` from a Train/Test Split as for any model, with the text in `X` (pick its **Text column**; other columns are ignored). The output is a regular model: Metrics, Confusion Matrix, Calibration, Decision Threshold, Predict and Model Saver all work with it.
+- Connect `X_val`/`y_val` (Train/Val/Test Split) and set *Early stopping rounds* to stop when the validation loss stops improving and keep the best epoch. The Logs tab shows the steps and each epoch's losses and validation accuracy; **Stop** interrupts training.
+- It's slow on a CPU: start with a few hundred to a few thousand texts, *Max tokens* 64-128 and 2-3 epochs, or use a GPU (*Device: auto*). The node's default timeout is an hour instead of the usual 5 minutes; raise it under *Execution settings* if you need more.
+- **Deploy it** like any model: the service takes raw text in requests (`{"rows": [{"review": "Loved it"}]}`), after replaying any preprocessing before the split. The exported script fine-tunes the same way; call `model.save_pretrained("folder")` on the model to get a Hugging Face folder.
+
 ### Experiment tracking and model registry (MLflow)
 
 Install the extra once: `cd backend && uv sync --extra mlflow`. Then click **Tracking off** in the top bar to turn tracking on for the pipeline.

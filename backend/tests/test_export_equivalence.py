@@ -306,7 +306,7 @@ def test_pytorch_networks(tmp_path: Path):
     assert ns["report_nnr_m"]["r2"] > 0.5
 
 
-def test_text_embeddings(tmp_path: Path, tiny_text_model: Path):
+def test_text_embeddings_and_fine_tuning(tmp_path: Path, tiny_text_model: Path):
     rng = np.random.default_rng(3)
     good, bad = "good great fun loved brilliant wonderful best".split(), "bad awful boring hated terrible worst dull".split()
     rows = [{"review": f"the movie was {' '.join(rng.choice(words, 3))}", "label": label}
@@ -317,8 +317,12 @@ def test_text_embeddings(tmp_path: Path, tiny_text_model: Path):
     g.n("emb", "embedding", col="review", model=str(tiny_text_model), batch_size=16); g.e("csv", "emb")
     g.n("tt", "train_test", target_col="label", stratify=True); g.e("emb", "tt")
     g.model("lr", "log_reg", "tt")
+    g.n("tvt", "train_val_test", target_col="label", stratify=True); g.e("csv", "tvt")
+    g.model("ft", "hf_text_classifier", "tvt", test_ports=(4, 5), val=(2, 3), text_col="review", model=str(tiny_text_model),
+            epochs=6, learning_rate=5e-3, batch_size=8, warmup_ratio=0.0, early_stopping_rounds=1)
     ns = run_both(g.spec(), tmp_path)
     assert ns["df_emb"].shape == (120, 17) and ns["report_lr_m"]["accuracy"] > 0.7
+    assert ns["report_ft_m"]["accuracy"] > 0.8  # fine-tuned on raw text, compared with the export metric by metric
 
 
 def test_forecasting_nodes(tmp_path: Path):
@@ -449,8 +453,8 @@ def test_every_template_is_exercised():
     templated = {t for t, m in NODE_META.items() if m.code is not None and not t.startswith("test_plugin")}
     if importlib.util.find_spec("torch") is None:  # an optional extra; test_pytorch_networks is skipped without it
         elsewhere |= {"torch_mlp", "torch_mlp_reg"}
-    if importlib.util.find_spec("transformers") is None:  # test_text_embeddings is skipped without the extra
-        elsewhere |= {"embedding"}
+    if importlib.util.find_spec("transformers") is None:  # test_text_embeddings_and_fine_tuning is skipped without it
+        elsewhere |= {"embedding", "hf_text_classifier"}
     missing = templated - COVERED - elsewhere
     assert not missing, f"no equivalence test for: {sorted(missing)}"
 

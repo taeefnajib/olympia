@@ -41,7 +41,7 @@ def _fit(ctx: ExecutionContext, model: Any, early_stopping: int, fit_with_eval: 
         ctx.logger.info("Fit complete", best_iteration=best if best is not None else "n/a")
         return model, ModelPreview(summary=repr(model))
     if early_stopping:
-        ctx.logger.warning("Early stopping needs X_val and y_val connected; training all trees")
+        ctx.logger.warning("Early stopping needs X_val and y_val connected; training for the full length")
     return _fit_or_tune(X_train, y_train, model, ctx)
 
 

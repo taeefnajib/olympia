@@ -77,6 +77,7 @@ HELPERS: dict[str, object] = {
         "_TorchMLP", "_TorchMLPClassifier", "_TorchMLPRegressor")},  # base class first
     **{name: (lambda n=name: _class_source(f"olympia.nodes.hf_core.{n}")) for name in (
         "_olympia_embed", "_olympia_embedding_table")},
+    "_HFTextClassifier": lambda: _class_source("olympia.nodes.hf_finetune_core._HFTextClassifier"),
     "_olympia_tuning_scores": lambda: _class_source("olympia.nodes.calibration._olympia_tuning_scores"),
     "_olympia_threshold": lambda: _class_source("olympia.nodes.calibration._olympia_threshold"),
     **{name: (lambda n=name: _class_source(f"olympia.nodes.forecast_core.{n}")) for name in (
@@ -110,6 +111,7 @@ HELPER_DEPS: dict[str, list[str]] = {
 HELPER_IMPORTS = {"_OlympiaHasMorePaginator": ["from dlt.sources.helpers.rest_client.paginators import BasePaginator"],
                   "_StatsBase": ["from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin"],
                   "_TorchMLP": ["from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin"],
+                  "_HFTextClassifier": ["from sklearn.base import BaseEstimator, ClassifierMixin"],
                   "_VotingEnsemble": ["import numpy as np", "import pandas as pd"],
                   "_StackingEnsemble": ["import numpy as np", "import pandas as pd"]}
 

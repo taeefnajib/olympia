@@ -42,6 +42,8 @@ export interface NodeSpec {
   available: boolean
   unavailable_reason: string | null
   runtime: string
+  /** Default timeout for this node type in seconds (slow-by-nature nodes); null = OLYMPIA_NODE_TIMEOUT_S */
+  timeout_s?: number | null
 }
 
 export interface CategoryMeta {
