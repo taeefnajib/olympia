@@ -152,7 +152,7 @@ Open **`http://localhost:5173`** in your browser.
 **Backend only:**
 ```bash
 cd backend
-uv run uvicorn olympia.main:app --reload --port 8001
+uv run python -m uvicorn olympia.main:app --reload --port 8001
 ```
 
 **Frontend only:**
@@ -471,7 +471,7 @@ All backend settings are environment variables prefixed `OLYMPIA_`:
 Example — raise the node timeout:
 
 ```bash
-OLYMPIA_NODE_TIMEOUT_S=600 uv run uvicorn olympia.main:app --reload --port 8001
+OLYMPIA_NODE_TIMEOUT_S=600 uv run python -m uvicorn olympia.main:app --reload --port 8001
 ```
 
 ---
@@ -537,6 +537,9 @@ Olympia binds to `127.0.0.1` by default and is intended for **single-user, local
 
 **`uv: command not found`**
 - Re-open your terminal after installing uv, or run `source ~/.bashrc` / `source ~/.zshrc`.
+
+**`error: uv trampoline failed to canonicalize script path` (Windows)**
+- uv's `.exe` launchers (`uvicorn.exe`, `pytest.exe`) can fail on some drives, such as a drive from another Windows install. Run the module instead: `uv run python -m uvicorn ...`, `uv run python -m pytest`. `npm run dev` already does this.
 
 **Port 8001 already in use**
 ```bash
