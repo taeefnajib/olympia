@@ -176,7 +176,7 @@ Its **Build** section (`modals/BuildSection.tsx`) builds the bundle into a Docke
 ### Modals
 - Templates modal lists the 3 starter templates (Classification, Regression, NLP). Loading a template clears the current pipeline and pushes a single history entry.
 - Export modal: 4 buttons (Python, Notebook, JSON, .pkl). Each calls `POST /api/pipelines/export` with the format and triggers a browser download from the response.
-- Settings modal: theme override (system/light/dark), cache controls (clear cache button), telemetry toggle (always off, just shown for transparency).
+- Settings modal (`modals/SettingsModal.tsx`, the TopBar gear): **AI models** (`modals/AiModelsSection.tsx`: a card per provider from `GET /api/settings/ai`, its saved `llm_*` connections, a form that reuses `FormField` with a model field fed by Test connection's model list, the default model for Oly, and *Try it*) and **General** (theme override; Olympia sends no telemetry). The Connections window doesn't offer AI providers; it links to Settings. `lib/settings.ts` holds the API client and helpers.
 
 ---
 

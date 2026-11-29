@@ -14,6 +14,7 @@ import { ProfileModal } from './components/modals/ProfileModal'
 import { CompareModal } from './components/modals/CompareModal'
 import { ServingModal } from './components/modals/ServingModal'
 import { SchedulesModal } from './components/modals/SchedulesModal'
+import { SettingsModal } from './components/modals/SettingsModal'
 import { Toaster } from './components/ui/Toast'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { useTheme } from './hooks/useTheme'
@@ -24,7 +25,7 @@ import { useUiStore } from './store/uiStore'
 
 function AppInner() {
   const { run, stop } = useRunPipeline()
-  const { showExportModal, showTemplatesModal, showSaveModal, showLoadModal, showConnectionsModal, showTrackingModal, showRunsModal, profileTarget, showCompareModal, showServingModal, showSchedulesModal } = useUiStore()
+  const { showExportModal, showTemplatesModal, showSaveModal, showLoadModal, showConnectionsModal, showTrackingModal, showRunsModal, profileTarget, showCompareModal, showServingModal, showSchedulesModal, showSettingsModal } = useUiStore()
 
   useTheme()
   useKeyboardShortcuts(run, stop)
@@ -49,6 +50,7 @@ function AppInner() {
       {showCompareModal && <CompareModal />}
       {showServingModal && <ServingModal />}
       {showSchedulesModal && <SchedulesModal />}
+      {showSettingsModal && <SettingsModal />}
       {profileTarget && <ProfileModal key={`${profileTarget.nodeId}:${profileTarget.port}`} />}
     </div>
   )

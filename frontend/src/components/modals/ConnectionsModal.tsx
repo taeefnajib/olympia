@@ -3,6 +3,7 @@ import { useUiStore } from '../../store/uiStore'
 import { useConnectionStore } from '../../store/connectionStore'
 import { connectionsApi, type SavedConnection, type TestResult } from '../../lib/connections'
 import type { ConfigField } from '../../registry/nodeRegistry'
+import { isAiConnector } from '../../lib/settings'
 
 type Draft = { name: string; type: string; values: Record<string, unknown>; saved: SavedConnection | null }
 
@@ -18,7 +19,7 @@ const btn = (primary = false): React.CSSProperties => ({
 })
 
 export function ConnectionsModal() {
-  const { setShowConnectionsModal, showToast } = useUiStore()
+  const { setShowConnectionsModal, setShowSettingsModal, showToast } = useUiStore()
   const { connectors, connections, loaded, load, save, remove } = useConnectionStore()
   const [draft, setDraft] = useState<Draft | null>(null)
   const [test, setTest] = useState<TestResult | null>(null)
@@ -87,9 +88,10 @@ export function ConnectionsModal() {
             ))}
             <div style={{ marginTop: 'auto', paddingTop: 10, borderTop: '1px solid var(--border)' }}>
               <div style={{ ...label, marginBottom: 6 }}>New connection</div>
-              {connectors.map(c => (
+              {connectors.filter(c => !isAiConnector(c.type)).map(c => (
                 <button key={c.type} onClick={() => startNew(c.type)} style={{ ...btn(), width: '100%', textAlign: 'left', marginBottom: 6 }}>＋ {c.label}</button>
               ))}
+              <button onClick={() => { setShowConnectionsModal(false); setShowSettingsModal(true) }} style={{ ...btn(), width: '100%', textAlign: 'left', marginBottom: 6 }}>✨ AI models → Settings</button>
             </div>
           </div>
           <div style={{ flex: 1, padding: 18, overflowY: 'auto' }}>
@@ -131,7 +133,7 @@ export function ConnectionsModal() {
   )
 }
 
-function FormField({ field, value, onChange, savedSecret }: { field: ConfigField; value: unknown; onChange: (v: unknown) => void; savedSecret: boolean }) {
+export function FormField({ field, value, onChange, savedSecret }: { field: ConfigField; value: unknown; onChange: (v: unknown) => void; savedSecret: boolean }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <label style={label}>{field.label}</label>

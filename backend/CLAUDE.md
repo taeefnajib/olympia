@@ -420,6 +420,14 @@ Rules:
 - The model is converted as a deep copy: `FrozenEstimator` is unwrapped (Calibration on a validation set, Decision Threshold), XGBoost boosters lose their feature names (the converter only reads `f0, f1, ...`). `FixedThresholdClassifier` converts its inner model and rebuilds `label` in the graph (`Gather` the positive column, `GreaterOrEqual` threshold, `Gather` the two labels), as scikit-learn decides.
 - The check runs the saved file in ONNX Runtime on up to `rows` rows: absolute difference for probabilities, relative (to max(1, |y|)) for regression, label agreement, `verified`. A mismatch is reported (and logged), not raised, so a Quality Gate decides.
 
+### AI models (LLM connections)
+
+- `llm/providers.py` is data: one `Provider` per service (protocol `anthropic` or `openai`, default base URL, where to get a key, `max_tokens_param`: OpenAI wants `max_completion_tokens`, `test_path`: OpenRouter's model list is public, so its key is checked at `key`). `llm/client.py` speaks both protocols over httpx (`check_key`, `list_models` (Anthropic pages), `complete` → `Completion` with tokens) and turns failures into `LLMError` with an actionable message (rejected key, rate limit/credit, model not found, Ollama not running); 429/5xx/timeouts are retried with backoff. No provider SDKs: the base install stays lean.
+- `connectors/llm.py` generates `llm_<provider>` connectors (category `model_provider`; `api_key` secret except Ollama, `model`, `base_url`). `test` lists models (falling back to a 5-token completion when a provider has no list), `list` returns them as `kind="model"` resources. `LLM_TYPES` is the comma list for a node's connection widget.
+- `olympia.llm.connect(name)` → `(Endpoint, default model)` for a saved connection: the one way nodes and Oly reach a model. Keys never leave the connection store; they aren't logged or put in specs or exports.
+- `storage/settings.py`: `<data_dir>/settings.json` (atomic writes; a damaged file reads as empty) with the default AI model. `api/settings.py`: `GET/PUT /api/settings/ai` (the default must be an `llm_*` connection; `GET` also lists the providers) and `POST /api/settings/ai/try` (one prompt, in the API process like Test connection: a network call with the user's key, not user code).
+- Tests use a local mock provider speaking both protocols (`tests/test_llm.py`); never call real APIs.
+
 ### Forecasting and clustering
 
 - Categories `forecast` ("Time Series") and `cluster` ("Clustering") are built in (`core/registry.py`); the frontend has `--cat-forecast` / `--cat-cluster`.

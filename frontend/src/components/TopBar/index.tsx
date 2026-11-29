@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Settings as SettingsIcon } from 'lucide-react'
 import { usePipelineStore } from '../../store/pipelineStore'
 import { useExecutionStore } from '../../store/executionStore'
 import { useUiStore } from '../../store/uiStore'
@@ -53,7 +54,7 @@ const STATUS_CONFIG = {
 export function TopBar({ onRun, onStop }: TopBarProps) {
   const { nodes, edges, undo, redo, historyIndex, history } = usePipelineStore()
   const status = useExecutionStore(s => s.status)
-  const { theme, setTheme, setShowExportModal, setShowTemplatesModal, setShowSaveModal, setShowLoadModal, setShowConnectionsModal, setShowTrackingModal, setShowRunsModal, setShowCompareModal, setShowServingModal, setShowSchedulesModal } = useUiStore()
+  const { theme, setTheme, setShowExportModal, setShowTemplatesModal, setShowSaveModal, setShowLoadModal, setShowConnectionsModal, setShowTrackingModal, setShowRunsModal, setShowCompareModal, setShowServingModal, setShowSchedulesModal, setShowSettingsModal } = useUiStore()
   const tracking = trackingOf(usePipelineStore(s => s.meta))
   const sc = STATUS_CONFIG[status] ?? STATUS_CONFIG.idle
 
@@ -122,6 +123,14 @@ export function TopBar({ onRun, onStop }: TopBarProps) {
 
       <Divider />
 
+      <button
+        onClick={() => setShowSettingsModal(true)}
+        aria-label="Settings"
+        title="Settings: AI models, theme"
+        style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', cursor: 'pointer', padding: '4px 7px', lineHeight: 0, marginRight: 6 }}
+      >
+        <SettingsIcon size={15} strokeWidth={1.8} />
+      </button>
       <button
         onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
         style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', cursor: 'pointer', padding: '5px 8px', fontSize: 14, lineHeight: 1 }}
