@@ -1,4 +1,4 @@
-"""Remote runners: a real `athena-runner` process on a local port, driven by Athena's runner runtime and its API."""
+"""Remote runners: a real `olympia-runner` process on a local port, driven by Olympia's runner runtime and its API."""
 import json
 import pickle
 import socket
@@ -12,12 +12,12 @@ from pathlib import Path
 
 import pytest
 
-from athena.config import settings
-from athena.connectors import store
-from athena.runner.__main__ import main as runner_main
-from athena.runtime import runner_runtime
-from athena.runtime.engine import run_spec
-from athena.schemas.pipeline import PipelineSpec
+from olympia.config import settings
+from olympia.connectors import store
+from olympia.runner.__main__ import main as runner_main
+from olympia.runtime import runner_runtime
+from olympia.runtime.engine import run_spec
+from olympia.schemas.pipeline import PipelineSpec
 
 BACKEND = Path(__file__).parents[1]
 TOKEN = "test-token-" + uuid.uuid4().hex
@@ -33,7 +33,7 @@ def _free_port() -> int:
 def runner(tmp_path_factory):
     work = tmp_path_factory.mktemp("runner-work")
     port = _free_port()
-    proc = subprocess.Popen([sys.executable, "-m", "athena.runner", "--port", str(port), "--token", TOKEN, "--work-dir", str(work),
+    proc = subprocess.Popen([sys.executable, "-m", "olympia.runner", "--port", str(port), "--token", TOKEN, "--work-dir", str(work),
                              "--max-jobs", "1"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     url = f"http://127.0.0.1:{port}"
     client = runner_runtime.RunnerClient(url, TOKEN)
@@ -54,7 +54,7 @@ def runner(tmp_path_factory):
 def connected(runner, tmp_path: Path, monkeypatch):
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(runner_runtime, "POLL_S", 0.2)
-    from athena.connectors import secrets
+    from olympia.connectors import secrets
     old = secrets.get_store()
     secrets.set_store(secrets.MemoryStore())  # never the real keychain
     url, _, _ = runner
@@ -167,7 +167,7 @@ def test_token_is_required(connected):
         with pytest.raises(urllib.error.HTTPError) as exc:
             urllib.request.urlopen(urllib.request.Request(f"{url}/info", headers=headers), timeout=10)
         assert exc.value.code == 401
-    from athena.connectors.runner import RunnerConfig, RunnerConnector
+    from olympia.connectors.runner import RunnerConfig, RunnerConnector
     res = RunnerConnector().test(RunnerConfig(url=url, token="wrong"))
     assert not res.ok and "401" in res.message
     ok = RunnerConnector().test(RunnerConfig(url=url, token=TOKEN))
@@ -175,16 +175,16 @@ def test_token_is_required(connected):
 
 
 def test_cli_refuses_the_network_without_a_token(monkeypatch, capsys):
-    monkeypatch.delenv("ATHENA_RUNNER_TOKEN", raising=False)
+    monkeypatch.delenv("OLYMPIA_RUNNER_TOKEN", raising=False)
     assert runner_main(["--host", "0.0.0.0", "--token", ""]) == 2
     assert "needs a token" in capsys.readouterr().err
 
 
 def test_runtime_validation(connected):
-    from athena.runtime import adapters
-    with pytest.raises(adapters.RuntimeUnavailable, match="needs a Athena runner connection|needs an? Athena runner connection"):
+    from olympia.runtime import adapters
+    with pytest.raises(adapters.RuntimeUnavailable, match="needs a Olympia runner connection|needs an? Olympia runner connection"):
         adapters.parse("runner")
     from fastapi.testclient import TestClient
 
-    from athena.main import app
+    from olympia.main import app
     assert "runner:box" in [r["value"] for r in TestClient(app).get("/api/runtimes").json()["runtimes"]]

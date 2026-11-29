@@ -1,0 +1,12 @@
+"""Export templates for the built-in nodes, keyed by node type. Node definitions pick theirs with
+``code=EXPORT["<type>"]`` so the export decision stays declared on the node itself.
+
+Templates are pure functions of the node's values (see olympia/core/codegen.py for what they receive) and
+mirror the node's handler: the exported script must compute what Olympia computed.
+"""
+from olympia.nodes.export import batch, calibration, data, drift, evaluate, gates, io, models, series, stats
+from olympia.nodes.export.common import Template
+
+EXPORT: dict[str, Template] = {**data.EXPORT, **models.EXPORT, **evaluate.EXPORT, **io.EXPORT, **calibration.EXPORT, **stats.EXPORT, **series.EXPORT, **gates.EXPORT, **drift.EXPORT, **batch.EXPORT}
+
+__all__ = ["EXPORT", "Template"]

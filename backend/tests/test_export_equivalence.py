@@ -1,6 +1,6 @@
-"""The exported script must compute what Athena computed.
+"""The exported script must compute what Olympia computed.
 
-Each pipeline is run twice: by Athena's engine, and as the exported Python script (executed in a fresh
+Each pipeline is run twice: by Olympia's engine, and as the exported Python script (executed in a fresh
 namespace). Then every output is compared: DataFrames cell by cell, Series and metric reports value by value.
 Together the pipelines cover every node that has an export template (see test_every_template_is_exercised).
 """
@@ -18,10 +18,10 @@ import pytest
 
 matplotlib.use("Agg")
 
-from athena.core.codegen import output_vars, pipeline_to_notebook, pipeline_to_python  # noqa: E402
-from athena.core.registry import NODE_META  # noqa: E402
-from athena.runtime.engine import run_spec  # noqa: E402
-from athena.schemas.pipeline import PipelineSpec  # noqa: E402
+from olympia.core.codegen import output_vars, pipeline_to_notebook, pipeline_to_python  # noqa: E402
+from olympia.core.registry import NODE_META  # noqa: E402
+from olympia.runtime.engine import run_spec  # noqa: E402
+from olympia.schemas.pipeline import PipelineSpec  # noqa: E402
 
 BACKEND = Path(__file__).parents[1]
 COVERED: set[str] = set()
@@ -71,11 +71,11 @@ def _compare(where: str, a: Any, b: Any) -> None:
         assert isinstance(b, dict), f"{where}: export produced {type(b).__name__}"
         for k, v in a.items():
             assert k in b, f"{where}: export lacks {k!r}"
-            assert b[k] == pytest.approx(v, rel=1e-6, abs=1e-9), f"{where}[{k}]: Athena {v} vs export {b[k]}"
+            assert b[k] == pytest.approx(v, rel=1e-6, abs=1e-9), f"{where}[{k}]: Olympia {v} vs export {b[k]}"
 
 
 def run_both(spec: PipelineSpec, tmp: Path, skip: set[str] | None = None) -> dict[str, Any]:
-    """Run with Athena and as an exported script in ``tmp``; compare all outputs. Returns the script namespace."""
+    """Run with Olympia and as an exported script in ``tmp``; compare all outputs. Returns the script namespace."""
     skip = skip or set()
     artifacts: dict[tuple[str, int], Any] = {}
     events: list[dict] = []
@@ -245,7 +245,7 @@ def test_deployment_nodes(tmp_path: Path):
     g2.n("tl", "transformer_load", path=str(tmp_path / "scaler.pkl"), cols="feature_0,feature_1,feature_2,feature_3,feature_4,feature_5")
     g2.e("drop", "tl")
     g2.n("ml", "model_loader", path=str(tmp_path / "model.joblib")); g2.e("tl", "ml")
-    run_both(g2.spec(), tmp_path, skip={"tl"})  # transformer_load reads from Athena's data dir at runtime
+    run_both(g2.spec(), tmp_path, skip={"tl"})  # transformer_load reads from Olympia's data dir at runtime
 
 
 def test_calibration_and_threshold_nodes(tmp_path: Path):
@@ -319,7 +319,7 @@ def test_dataset_snapshot(tmp_path: Path):
     g.n("snap", "dataset_snapshot", folder=str(tmp_path / "snaps"), name="customers"); g.e("csv", "snap")
     g.n("km", "kmeans", n_clusters=3); g.e("snap", "km")
     run_both(g.spec(), tmp_path)
-    assert len(list((tmp_path / "snaps").glob("customers-*.parquet"))) == 1  # Athena and the script wrote the same file
+    assert len(list((tmp_path / "snaps").glob("customers-*.parquet"))) == 1  # Olympia and the script wrote the same file
 
 
 def test_quality_gate_and_fairness(tmp_path: Path):
@@ -363,7 +363,7 @@ def test_evidently_monitoring(tmp_path: Path):
 
 
 def test_endpoint_requests(tmp_path: Path, monkeypatch):
-    from athena.config import settings
+    from olympia.config import settings
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     bundle = tmp_path / "models" / "churn-model"
     (bundle / "logs").mkdir(parents=True)
@@ -379,11 +379,11 @@ def test_endpoint_requests(tmp_path: Path, monkeypatch):
 
 
 def test_batch_predict(tmp_path: Path, monkeypatch):
-    """Batch Predict loads a packaged model from its bundle: Athena and the script score the same rows identically."""
+    """Batch Predict loads a packaged model from its bundle: Olympia and the script score the same rows identically."""
     import uuid
 
-    from athena.config import settings
-    from athena.serving.bundle import bundle_from_run
+    from olympia.config import settings
+    from olympia.serving.bundle import bundle_from_run
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     t = G()
     t.n("csv", "csv_loader", path=str(BACKEND / "data.csv"))

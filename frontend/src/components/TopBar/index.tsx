@@ -72,7 +72,7 @@ export function TopBar({ onRun, onStop }: TopBarProps) {
       {/* Logo */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginRight: 8 }}>
         <img src="/logo-mark.png" alt="" width={28} height={28} style={{ display: 'block' }} />
-        <span style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text)' }}>Athena</span>
+        <span style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text)' }}>Olympia</span>
       </div>
 
       <Divider />

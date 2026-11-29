@@ -7,13 +7,13 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-import athena.core.executor as exe
-from athena.config import settings
-from athena.connectors import secrets
-from athena.core.codegen import pipeline_to_python
-from athena.core.events import EventBroker
-from athena.main import app
-from athena.schemas.pipeline import PipelineSpec
+import olympia.core.executor as exe
+from olympia.config import settings
+from olympia.connectors import secrets
+from olympia.core.codegen import pipeline_to_python
+from olympia.core.events import EventBroker
+from olympia.main import app
+from olympia.schemas.pipeline import PipelineSpec
 
 client = TestClient(app)
 
@@ -67,7 +67,7 @@ def test_empty_secret_on_update_keeps_saved_one(memory_secrets):
 
 
 def test_env_reference_is_resolved_at_use_time(monkeypatch):
-    from athena.connectors.store import resolve_connection
+    from olympia.connectors.store import resolve_connection
     _save("ci", {"dialect": "postgresql", "password": "env://CI_DB_PASSWORD"})
     assert client.get("/api/connections/ci").json()["secrets"]["password"]["ref"] == "env://CI_DB_PASSWORD"
     monkeypatch.setenv("CI_DB_PASSWORD", "from-env")
@@ -126,5 +126,5 @@ def test_sql_query_export_never_contains_credentials(memory_secrets):
     _save("prod db", {"dialect": "postgresql", "password": "hunter2"})
     code = pipeline_to_python(_query_spec("prod db"))
     assert "hunter2" not in code
-    assert "os.environ['ATHENA_PROD_DB_URL']" in code
+    assert "os.environ['OLYMPIA_PROD_DB_URL']" in code
     assert "SELECT * FROM customers ORDER BY id" in code

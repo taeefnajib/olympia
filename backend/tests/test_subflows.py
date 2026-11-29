@@ -5,12 +5,12 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from athena.config import settings
-from athena.core.codegen import pipeline_to_python
-from athena.core.subflows import expand
-from athena.main import app
-from athena.runtime.engine import run_spec
-from athena.schemas.pipeline import PipelineSpec
+from olympia.config import settings
+from olympia.core.codegen import pipeline_to_python
+from olympia.core.subflows import expand
+from olympia.main import app
+from olympia.runtime.engine import run_spec
+from olympia.schemas.pipeline import PipelineSpec
 
 client = TestClient(app)
 DATA = str(Path(__file__).parents[1] / "data.csv")

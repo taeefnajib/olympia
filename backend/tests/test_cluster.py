@@ -9,8 +9,8 @@ from sklearn.datasets import make_blobs
 from sklearn.metrics import adjusted_rand_score, davies_bouldin_score, silhouette_score
 from sklearn.preprocessing import StandardScaler
 
-from athena.core.handler import ExecutionContext
-from athena.nodes.cluster import (
+from olympia.core.handler import ExecutionContext
+from olympia.nodes.cluster import (
     AgglomerativeHandler,
     ClusterEvalHandler,
     DbscanHandler,

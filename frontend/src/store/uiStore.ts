@@ -46,6 +46,13 @@ interface UiState {
   clearToast: () => void
 }
 
+// Olympia was called Athena: keep the theme chosen under the old storage key
+try {
+  if (localStorage.getItem('olympia-ui') === null && localStorage.getItem('athena-ui') !== null) {
+    localStorage.setItem('olympia-ui', localStorage.getItem('athena-ui') as string)
+  }
+} catch { /* storage unavailable: defaults apply */ }
+
 export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
@@ -94,6 +101,6 @@ export const useUiStore = create<UiState>()(
       },
       clearToast: () => set({ toast: null }),
     }),
-    { name: 'athena-ui', partialize: (s) => ({ theme: s.theme }) }
+    { name: 'olympia-ui', partialize: (s) => ({ theme: s.theme }) }
   )
 )

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Olympia — AutoML Platform</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0b0d12;
+      --panel:     #12151e;
+      --card:      #191d2b;
+      --card2:     #1f2437;
+      --border:    rgba(255,255,255,0.065);
+      --border2:   rgba(255,255,255,0.12);
+      --text:      #dde2ef;
+      --text-dim:  #7b85a0;
+      --text-muted:#4a5168;
+      --accent:    oklch(68% 0.22 225);
+      --accent-glow: oklch(68% 0.22 225 / 0.25);
+      --accent2:   oklch(68% 0.22 285);
+      --success:   oklch(68% 0.18 145);
+      --warning:   oklch(72% 0.18 65);
+      --error:     oklch(65% 0.22 25);
+      --running:   oklch(68% 0.2 200);
+      --shadow:    0 4px 24px rgba(0,0,0,0.45);
+      --shadow-lg: 0 8px 40px rgba(0,0,0,0.6);
+      --radius:    8px;
+      --radius-lg: 12px;
+      --font:      'Plus Jakarta Sans', sans-serif;
+      --mono:      'JetBrains Mono', monospace;
+
+      /* Node category colors — same chroma+lightness, varied hue */
+      --cat-data:       oklch(68% 0.18 190);
+      --cat-quality:    oklch(68% 0.18 145);
+      --cat-feature:    oklch(68% 0.18 270);
+      --cat-balance:    oklch(68% 0.18 310);
+      --cat-split:      oklch(68% 0.18 55);
+      --cat-model:      oklch(68% 0.18 225);
+      --cat-advanced:   oklch(68% 0.18 245);
+      --cat-ensemble:   oklch(68% 0.18 200);
+      --cat-eval:       oklch(68% 0.18 35);
+      --cat-interp:     oklch(68% 0.18 320);
+      --cat-deploy:     oklch(68% 0.18 15);
+      --cat-monitor:    oklch(68% 0.18 170);
+    }
+
+    html[data-theme="light"] {
+      --bg:        #f0f2f8;
+      --panel:     #ffffff;
+      --card:      #f7f8fc;
+      --card2:     #eef0f8;
+      --border:    rgba(0,0,0,0.08);
+      --border2:   rgba(0,0,0,0.14);
+      --text:      #1a1d2e;
+      --text-dim:  #5a6078;
+      --text-muted:#9aa0b8;
+      --shadow:    0 4px 24px rgba(0,0,0,0.1);
+      --shadow-lg: 0 8px 40px rgba(0,0,0,0.15);
+    }
+
+    html, body, #root {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+
+    /* Transitions */
+    .theme-transition, .theme-transition * {
+      transition: background 0.25s, color 0.2s, border-color 0.2s !important;
+    }
+
+    /* Canvas grid */
+    .canvas-grid-dark {
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px),
+        linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+      background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+    }
+    html[data-theme="light"] .canvas-grid-dark {
+      background-image:
+        linear-gradient(rgba(0,0,0,0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,0,0,0.05) 1px, transparent 1px),
+        linear-gradient(rgba(0,0,0,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,0,0,0.02) 1px, transparent 1px);
+      background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+    }
+
+    /* Status pill */
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 var(--running); opacity: 1; }
+      100% { box-shadow: 0 0 0 6px transparent; opacity: 0; }
+    }
+    .status-running { animation: pulse-ring 1.2s infinite; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 0.8s linear infinite; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.2s ease forwards; }
+
+    @keyframes nodePulse {
+      0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow); }
+      50% { box-shadow: 0 0 0 8px var(--accent-glow); }
+    }
+    .node-running { animation: nodePulse 1s ease-in-out infinite; }
+
+    @keyframes flowDash {
+      from { stroke-dashoffset: 20; }
+      to   { stroke-dashoffset: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+  <script type="text/babel" src="nodeLibrary.jsx"></script>
+  <script type="text/babel" src="graphCanvas.jsx"></script>
+  <script type="text/babel" src="inspector.jsx"></script>
+  <script type="text/babel" src="Olympia.jsx"></script>
+</body>
+</html>

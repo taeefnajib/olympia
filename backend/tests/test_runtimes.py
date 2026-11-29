@@ -5,12 +5,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from athena.config import settings
-from athena.connectors import store
-from athena.main import app
-from athena.runtime import adapters
-from athena.runtime.engine import run_spec
-from athena.schemas.pipeline import PipelineSpec
+from olympia.config import settings
+from olympia.connectors import store
+from olympia.main import app
+from olympia.runtime import adapters
+from olympia.runtime.engine import run_spec
+from olympia.schemas.pipeline import PipelineSpec
 
 BACKEND = Path(__file__).parents[1]
 client = TestClient(app)
@@ -81,7 +81,7 @@ def test_runtimes_api_lists_ray_connections(data_dir: Path):
 @pytest.fixture(scope="module")
 def ray_cluster():
     ray = pytest.importorskip("ray")
-    from athena.runtime import ray_runtime
+    from olympia.runtime import ray_runtime
     yield ray
     ray.shutdown()
     ray_runtime._CONNECTED = None
@@ -108,7 +108,7 @@ def test_ray_runtime_gives_the_same_results(data_dir: Path, ray_cluster):
     assert status == "error" and "bad input on the cluster" in err["message"]
     assert "remote.py" in err["traceback"] and "advanced.py" in err["traceback"]  # the traceback from the Ray worker
 
-    from athena.config import settings as cfg
+    from olympia.config import settings as cfg
     cfg_before = cfg.allow_custom_code
     cfg.allow_custom_code = False
     try:  # checked before submitting: a remote cluster wouldn't know the setting

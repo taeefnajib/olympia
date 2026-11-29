@@ -19,11 +19,11 @@ pytest.importorskip("dlt")
 
 from fastapi.testclient import TestClient
 
-from athena.connectors import secrets
-from athena.core.codegen import pipeline_to_python
-from athena.main import app
-from athena.runtime.engine import run_spec
-from athena.schemas.pipeline import PipelineSpec
+from olympia.connectors import secrets
+from olympia.core.codegen import pipeline_to_python
+from olympia.main import app
+from olympia.runtime.engine import run_spec
+from olympia.schemas.pipeline import PipelineSpec
 
 client = TestClient(app)
 TOKEN = "tok-123"
@@ -225,9 +225,9 @@ def test_clear_errors(api: str, tmp_path: Path):
 
 
 def test_default_base_urls_come_from_the_credentials():
-    from athena.connectors.saas import http_config
-    from athena.connectors.saas_presets import PRESETS
-    from athena.connectors.store import build_config
+    from olympia.connectors.saas import http_config
+    from olympia.connectors.saas_presets import PRESETS
+    from olympia.connectors.store import build_config
     jira = http_config(PRESETS["jira"], build_config("saas_jira", {"site": "acme", "email": "a@b.c", "api_token": "t"}))
     assert jira.base_url == "https://acme.atlassian.net/rest/api/3" and jira.auth == "basic" and jira.username == "a@b.c"
     zd = http_config(PRESETS["zendesk"], build_config("saas_zendesk", {"subdomain": "acme", "email": "a@b.c", "api_token": "t"}))
@@ -246,14 +246,14 @@ def test_resources_listed_and_node_spec_offers_them(api: str):
     assert fields["resource"]["type"] == "resource" and fields["resource"]["connection_field"] == "connection"
 
 
-@pytest.mark.parametrize(("app_name", "resource", "env"), [("stripe", "customers", "ATHENA_STRIPE_API_KEY"),
-                                                           ("zendesk", "tickets", "ATHENA_ZENDESK_API_TOKEN")])
-def test_export_matches_athena_and_hides_secrets(api: str, tmp_path: Path, monkeypatch, app_name, resource, env):
+@pytest.mark.parametrize(("app_name", "resource", "env"), [("stripe", "customers", "OLYMPIA_STRIPE_API_KEY"),
+                                                           ("zendesk", "tickets", "OLYMPIA_ZENDESK_API_TOKEN")])
+def test_export_matches_olympia_and_hides_secrets(api: str, tmp_path: Path, monkeypatch, app_name, resource, env):
     from tests.test_export_equivalence import run_both
     _connect(api, app_name)
     spec = _spec(app_name, resource)
     code = pipeline_to_python(spec)
     assert TOKEN not in code and f"os.environ[{env!r}]" in code
-    assert "class _AthenaHasMorePaginator" in code and code.index("RUNTIME__DLTHUB_TELEMETRY") < code.index("import dlt")
+    assert "class _OlympiaHasMorePaginator" in code and code.index("RUNTIME__DLTHUB_TELEMETRY") < code.index("import dlt")
     monkeypatch.setenv(env, TOKEN)
     run_both(spec, tmp_path)

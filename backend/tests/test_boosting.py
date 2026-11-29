@@ -6,10 +6,10 @@ import pandas as pd
 import pytest
 import structlog
 
-from athena.core.codegen import pipeline_to_python
-from athena.core.handler import ExecutionContext
-from athena.nodes.boosting import CatBoostClassifierNode, CatBoostRegressorNode, LgbmClassifierNode, LgbmRegressorNode
-from athena.schemas.pipeline import PipelineSpec
+from olympia.core.codegen import pipeline_to_python
+from olympia.core.handler import ExecutionContext
+from olympia.nodes.boosting import CatBoostClassifierNode, CatBoostRegressorNode, LgbmClassifierNode, LgbmRegressorNode
+from olympia.schemas.pipeline import PipelineSpec
 
 
 def _ctx(config: dict, inputs: list) -> ExecutionContext:

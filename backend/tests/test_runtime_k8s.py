@@ -9,18 +9,18 @@ from types import SimpleNamespace
 
 import pytest
 
-from athena.config import settings
-from athena.connectors import kubernetes as kube
-from athena.connectors import store
-from athena.runtime import k8s_runtime
-from athena.runtime.engine import run_spec
-from athena.schemas.pipeline import PipelineSpec, Resources
+from olympia.config import settings
+from olympia.connectors import kubernetes as kube
+from olympia.connectors import store
+from olympia.runtime import k8s_runtime
+from olympia.runtime.engine import run_spec
+from olympia.schemas.pipeline import PipelineSpec, Resources
 
 BACKEND = Path(__file__).parents[1]
 
 
 class FakeCluster:
-    """BatchV1Api + CoreV1Api, just the calls Athena makes. A Job runs its container command as a local process."""
+    """BatchV1Api + CoreV1Api, just the calls Olympia makes. A Job runs its container command as a local process."""
 
     def __init__(self) -> None:
         self.jobs: dict[str, dict] = {}
@@ -106,16 +106,16 @@ def _run(spec: PipelineSpec, cache: Path) -> tuple[str, list[dict], dict]:
 
 
 def test_manifest():
-    cfg = kube.KubernetesConfig(image="ghcr.io/me/runner:1", service_account="athena", env_secret="s3", image_pull_secret="ghcr")
-    m = k8s_runtime.job_manifest(cfg, "athena-x", ["python", "-c", "..."], Resources(cpu=2, memory_gb=4, gpu=1), 600, {"a": "b"})
+    cfg = kube.KubernetesConfig(image="ghcr.io/me/runner:1", service_account="olympia", env_secret="s3", image_pull_secret="ghcr")
+    m = k8s_runtime.job_manifest(cfg, "olympia-x", ["python", "-c", "..."], Resources(cpu=2, memory_gb=4, gpu=1), 600, {"a": "b"})
     pod = m["spec"]["template"]["spec"]
     c = pod["containers"][0]
     assert c["resources"] == {"requests": {"cpu": "2", "memory": "4096Mi"}, "limits": {"memory": "4096Mi", "nvidia.com/gpu": "1"}}
-    assert c["envFrom"] == [{"secretRef": {"name": "s3"}}] and pod["serviceAccountName"] == "athena"
+    assert c["envFrom"] == [{"secretRef": {"name": "s3"}}] and pod["serviceAccountName"] == "olympia"
     assert pod["imagePullSecrets"] == [{"name": "ghcr"}] and pod["restartPolicy"] == "Never"
     assert m["spec"]["backoffLimit"] == 0 and m["spec"]["activeDeadlineSeconds"] == 600
     name = k8s_runtime.job_name("1234ABCD-ffff", "Sub.Inner_Node")
-    assert name.startswith("athena-1234abcd-sub-inner-node-") and len(name) <= 63
+    assert name.startswith("olympia-1234abcd-sub-inner-node-") and len(name) <= 63
 
 
 def test_k8s_runtime_gives_the_same_results(cluster: FakeCluster, tmp_path: Path):
@@ -124,15 +124,15 @@ def test_k8s_runtime_gives_the_same_results(cluster: FakeCluster, tmp_path: Path
     assert local_status == status == "completed", [e for e in events if e.get("status") == "error"]
     assert remote[("met", 0)] == local[("met", 0)]
     logs = [e["msg"] for e in events if e["type"] == "node_log" and e["node_id"] == "rf"]
-    assert any(m.startswith("Submitted Kubernetes Job athena-") and "namespace ml" in m for m in logs)
+    assert any(m.startswith("Submitted Kubernetes Job olympia-") and "namespace ml" in m for m in logs)
     assert any("Running on Kubernetes pod" in m for m in logs) and any("Fit complete" in m for m in logs)
     (job,) = cluster.jobs.values()
     container = job["spec"]["template"]["spec"]["containers"][0]
     assert container["resources"]["requests"] == {"cpu": "1", "memory": "2048Mi"} and container["envFrom"][0]["secretRef"]["name"] == "s3-creds"
-    assert container["command"][-1].endswith("athena-code.zip")  # Athena's code shipped with the job
+    assert container["command"][-1].endswith("olympia-code.zip")  # Olympia's code shipped with the job
     assert list(cluster.deleted) == list(cluster.jobs)  # the finished Job is deleted
     run_dirs = [p for p in (tmp_path / "artifacts").iterdir()]
-    assert [p.name for p in run_dirs[0].iterdir()] == ["athena-code.zip"]  # the node's payload and outcome are cleaned up
+    assert [p.name for p in run_dirs[0].iterdir()] == ["olympia-code.zip"]  # the node's payload and outcome are cleaned up
 
 
 def test_failures_are_explained(cluster: FakeCluster, tmp_path: Path):
@@ -144,7 +144,7 @@ def test_failures_are_explained(cluster: FakeCluster, tmp_path: Path):
     assert status == "error" and "bad rows" in err["message"] and "advanced.py" in err["traceback"]  # the handler's error, from the pod
 
     store.save_connection("cluster", "kubernetes", {"namespace": "ml", "image": "registry.example/missing:1",
-                                                    "artifacts": str(tmp_path / "artifacts"), "ship_athena": False})
+                                                    "artifacts": str(tmp_path / "artifacts"), "ship_olympia": False})
     status, events, _ = _run(_spec("k8s:cluster"), tmp_path / "b")
     err = next(e for e in events if e["type"] == "node_finish" and e["status"] == "error")["error"]["message"]
     assert "ImagePullBackOff: pull access denied" in err  # fails fast instead of waiting for the deadline
@@ -172,7 +172,7 @@ def test_stop_deletes_the_job(cluster: FakeCluster, tmp_path: Path):
 
 
 def test_runtime_validation(cluster: FakeCluster):
-    from athena.runtime import adapters
+    from olympia.runtime import adapters
     with pytest.raises(adapters.RuntimeUnavailable, match="needs a Kubernetes cluster connection"):
         adapters.parse("k8s")
     store.save_connection("r", "ray", {"address": "auto"})
@@ -180,7 +180,7 @@ def test_runtime_validation(cluster: FakeCluster):
         adapters.check("k8s:r")
     from fastapi.testclient import TestClient
 
-    from athena.main import app
+    from olympia.main import app
     values = [r["value"] for r in TestClient(app).get("/api/runtimes").json()["runtimes"]]
     assert "k8s:cluster" in values and "ray:r" in values
     assert json.dumps(values)  # serialisable

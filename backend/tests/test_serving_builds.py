@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from athena.config import settings
-from athena.main import app
-from athena.serving import builds, endpoints
+from olympia.config import settings
+from olympia.main import app
+from olympia.serving import builds, endpoints
 
 client = TestClient(app)
 
@@ -23,7 +23,7 @@ if "fail" in open("FAKE_MODE").read():
     print("ERROR: Cannot connect to the Docker daemon", flush=True)
     sys.exit(1)
 if args[0] == "build" and "bentofile.yaml" in args:
-    print('Successfully built Bento(tag="athena_model:abc123").', flush=True)
+    print('Successfully built Bento(tag="olympia_model:abc123").', flush=True)
 print("done", flush=True)
 '''
 
@@ -73,7 +73,7 @@ def test_docker_build_succeeds_and_is_remembered(bundle: Path):
 def test_bento_build_reads_the_tag_from_the_log(bundle: Path):
     client.post("/api/serving/bundles/churn/build", json={"target": "bento"})
     st = _wait("churn")
-    assert st["state"] == "succeeded" and st["tag"] == "athena_model:abc123" and st["run_command"] == "bentoml serve athena_model:abc123"
+    assert st["state"] == "succeeded" and st["tag"] == "olympia_model:abc123" and st["run_command"] == "bentoml serve olympia_model:abc123"
 
 
 def test_failed_build_shows_the_log(bundle: Path):

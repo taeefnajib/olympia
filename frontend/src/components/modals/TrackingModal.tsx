@@ -67,7 +67,7 @@ export function TrackingModal() {
             <label style={label}>Destination</label>
             <div style={{ display: 'flex', gap: 6 }}>
               <select style={{ ...input, cursor: 'pointer' }} value={draft.connection} onChange={e => setDraft({ ...draft, connection: e.target.value })}>
-                <option value="">Local MLflow store (~/.athena/mlflow)</option>
+                <option value="">Local MLflow store (~/.olympia/mlflow)</option>
                 {mlflowConnections.map(c => <option key={c.name} value={c.name}>{c.name} ({String(c.config.tracking_uri ?? '')})</option>)}
               </select>
               <button style={btn()} onClick={() => setShowConnectionsModal(true)}>Manage…</button>

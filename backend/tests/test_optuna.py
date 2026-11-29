@@ -8,9 +8,9 @@ import structlog
 
 pytest.importorskip("optuna")
 
-from athena.core.handler import ExecutionContext  # noqa: E402
-from athena.nodes.advanced import HpTuneHandler  # noqa: E402
-from athena.nodes.model import RfHandler, _optuna_space  # noqa: E402
+from olympia.core.handler import ExecutionContext  # noqa: E402
+from olympia.nodes.advanced import HpTuneHandler  # noqa: E402
+from olympia.nodes.model import RfHandler, _optuna_space  # noqa: E402
 
 
 def _ctx(node_type: str, config: dict, inputs: list) -> ExecutionContext:

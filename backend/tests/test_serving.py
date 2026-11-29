@@ -9,11 +9,11 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from athena.config import settings
-from athena.main import app
-from athena.runtime.engine import run_spec
-from athena.schemas.pipeline import PipelineSpec
-from athena.serving import endpoints
+from olympia.config import settings
+from olympia.main import app
+from olympia.runtime.engine import run_spec
+from olympia.schemas.pipeline import PipelineSpec
+from olympia.serving import endpoints
 
 client = TestClient(app)
 BACKEND = Path(__file__).parents[1]
@@ -66,7 +66,7 @@ def test_bundle_contents(data_dir: Path):
     X = pd.read_csv(BACKEND / "data.csv").drop(columns=["target"])
     assert [f["name"] for f in b["features"]] == list(X.columns) and all(f["kind"] == "number" for f in b["features"])
     assert b["preprocessing_replayed"] == ["Missing Value Imputer"] and b["preprocessing_not_included"] == [] and b["preprocessing_verified"]
-    assert not b["needs_athena"]
+    assert not b["needs_olympia"]
     reqs = (path / "requirements.txt").read_text().splitlines()
     import sklearn
     assert f"scikit-learn=={sklearn.__version__}" in reqs and any(r.startswith("fastapi==") for r in reqs)
@@ -112,12 +112,12 @@ def test_regression_download_and_delete(data_dir: Path):
     assert client.get("/api/serving/bundles").json()["bundles"] == []
 
 
-def test_models_built_by_athena_wrappers_say_so(data_dir: Path):
+def test_models_built_by_olympia_wrappers_say_so(data_dir: Path):
     spec = PipelineSpec.model_validate({"name": "sm", "nodes": [
         _n("csv", "csv_loader", path=str(BACKEND / "data.csv")), _n("imp", "imputer"), _n("tt", "train_test"), _n("lg", "sm_logit")],
         "edges": [_e("a", "csv", "imp"), _e("b", "imp", "tt"), _e("c", "tt", "lg", 0, 0), _e("d", "tt", "lg", 1, 1)]})
     b = _bundle(spec, _run(spec, data_dir), "lg", "logit")
-    assert b["needs_athena"] and "pip install athena-backend" in (Path(b["path"]) / "README.md").read_text()
+    assert b["needs_olympia"] and "pip install olympia-backend" in (Path(b["path"]) / "README.md").read_text()
 
 
 def test_errors(data_dir: Path):
@@ -131,8 +131,8 @@ def test_errors(data_dir: Path):
     assert client.post("/api/serving/endpoints/nope").status_code == 404
 
 
-def test_endpoint_exits_when_athena_goes_away(data_dir: Path):
-    """The service watches its stdin pipe: closing it (what happens when Athena dies) stops the service."""
+def test_endpoint_exits_when_olympia_goes_away(data_dir: Path):
+    """The service watches its stdin pipe: closing it (what happens when Olympia dies) stops the service."""
     import time
     spec = _classifier()
     b = _bundle(spec, _run(spec, data_dir), "rf", "watchdog")
@@ -177,8 +177,8 @@ def test_replayed_preprocessing_reproduces_the_test_set_exactly(data_dir: Path):
     """The bundle's preprocessing, run on the raw CSV rows of the test split, must give the pipeline's X_test."""
     import joblib
 
-    from athena.core.artifacts import load_output
-    from athena.serving import replay_core
+    from olympia.core.artifacts import load_output
+    from olympia.serving import replay_core
     csv = _messy_csv(data_dir)
     spec = _messy_spec(csv)
     run_id = _run(spec, data_dir)
@@ -210,7 +210,7 @@ def test_unsupported_step_cuts_the_chain(data_dir: Path):
 
 
 def test_a_replay_that_does_not_reproduce_training_is_dropped(data_dir: Path, monkeypatch):
-    from athena.serving import chain
+    from olympia.serving import chain
     real = chain.replay_core.apply
 
     def wrong(steps, df):  # a deliberately wrong replay: shifts every number
@@ -245,8 +245,8 @@ def _coded_csv(tmp: Path) -> Path:
 def _replay_matches_test_set(b: dict, run_id: str, raw: pd.DataFrame) -> None:
     import joblib
 
-    from athena.core.artifacts import load_output
-    from athena.serving import replay_core
+    from olympia.core.artifacts import load_output
+    from olympia.serving import replay_core
     steps = joblib.load(Path(b["path"]) / "preprocessing.joblib")
     X_test = load_output(run_id, "tt", 2)
     pd.testing.assert_frame_equal(replay_core.apply(steps, raw.loc[X_test.index]), X_test, check_dtype=False)
@@ -306,11 +306,11 @@ def test_a_merge_is_replayed_as_a_lookup(data_dir: Path):
 
 
 def test_batch_predict_node_matches_the_bundles_batch_mode(data_dir: Path):
-    """Batch Predict (in a pipeline) and `python service.py --predict-file` (outside Athena) score a raw file identically."""
+    """Batch Predict (in a pipeline) and `python service.py --predict-file` (outside Olympia) score a raw file identically."""
     import subprocess
     import sys
 
-    from athena.nodes.batch import _athena_bundle_predict
+    from olympia.nodes.batch import _olympia_bundle_predict
     csv = _messy_csv(data_dir)
     spec = _messy_spec(csv)
     b = _bundle(spec, _run(spec, data_dir), "rf", "Batch churn")
@@ -336,10 +336,10 @@ def test_batch_predict_node_matches_the_bundles_batch_mode(data_dir: Path):
     assert "Scored 60 row(s)" in done.stdout
     pd.testing.assert_frame_equal(pd.read_parquet(dst), node_out.reset_index(drop=True), check_dtype=False)
 
-    lean = _athena_bundle_predict(b["path"], raw, probabilities=False, keep_columns=False)
+    lean = _olympia_bundle_predict(b["path"], raw, probabilities=False, keep_columns=False)
     assert list(lean.columns) == ["prediction"]
     with pytest.raises(ValueError, match="Missing feature"):
-        _athena_bundle_predict(b["path"], raw.drop(columns=["plan"]))
+        _olympia_bundle_predict(b["path"], raw.drop(columns=["plan"]))
     bad = subprocess.run([sys.executable, "service.py", "--predict-file", str(data_dir / "nope.csv")], cwd=b["path"], capture_output=True, text=True, timeout=120)
     assert bad.returncode == 1 and "error:" in bad.stderr
 

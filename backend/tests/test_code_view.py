@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from athena.main import app
+from olympia.main import app
 
 client = TestClient(app)
 DATA = str(Path(__file__).parents[1] / "data.csv")

@@ -1,18 +1,18 @@
-"""Third-party packages add nodes through the athena.nodes entry point; broken plugins are reported, not fatal."""
+"""Third-party packages add nodes through the olympia.nodes entry point; broken plugins are reported, not fatal."""
 from importlib.metadata import EntryPoint
 
 import pandas as pd
 
-import athena.plugins as plugins
-from athena.core.handler import ExecutionContext
-from athena.core.registry import NODE_META, get_handler
-from athena.sdk import node_spec
+import olympia.plugins as plugins
+from olympia.core.handler import ExecutionContext
+from olympia.core.registry import NODE_META, get_handler
+from olympia.sdk import node_spec
 
 
 def _fake_entry_points(group: str):
-    if group == "athena.nodes":
+    if group == "olympia.nodes":
         return [
-            EntryPoint(name="builtin", value="athena.nodes", group=group),
+            EntryPoint(name="builtin", value="olympia.nodes", group=group),
             EntryPoint(name="good", value="tests.plugin_fixtures.good_plugin", group=group),
             EntryPoint(name="broken", value="tests.plugin_fixtures.broken_plugin", group=group),
         ]

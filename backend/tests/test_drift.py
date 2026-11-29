@@ -11,16 +11,16 @@ from sklearn.linear_model import LinearRegression, LogisticRegression
 
 pytest.importorskip("evidently")
 
-from athena.config import settings
-from athena.main import app
-from athena.nodes.drift import (
+from olympia.config import settings
+from olympia.main import app
+from olympia.nodes.drift import (
     EvidentlyDriftHandler,
-    _athena_data_quality,
-    _athena_evidently_drift,
-    _athena_prediction_drift,
+    _olympia_data_quality,
+    _olympia_evidently_drift,
+    _olympia_prediction_drift,
 )
-from athena.runtime.engine import run_spec
-from athena.schemas.pipeline import PipelineSpec
+from olympia.runtime.engine import run_spec
+from olympia.schemas.pipeline import PipelineSpec
 from tests.test_gates import _ctx, _e, _n
 
 client = TestClient(app)
@@ -38,7 +38,7 @@ def frames(n_ref: int = 500, n_cur: int = 400, shift: float = 0.8) -> tuple[pd.D
 
 def test_drift_flags_the_columns_that_moved():
     ref, cur = frames()
-    report, table, _ = _athena_evidently_drift(cur, ref)
+    report, table, _ = _olympia_evidently_drift(cur, ref)
     by = table.set_index("column")
     assert by["drifted"].to_dict() == {"a": True, "b": False, "c": True, "k": False}
     assert report["drifted_columns"] == 2 and report["columns_checked"] == 4 and report["share_drifted"] == 0.5
@@ -53,21 +53,21 @@ def test_drift_flags_the_columns_that_moved():
 
 def test_drift_methods_thresholds_and_columns():
     ref, cur = frames()
-    report, table, _ = _athena_evidently_drift(cur, ref, "a, b", num_method="wasserstein", num_threshold=0.5, drift_share=0.9)
+    report, table, _ = _olympia_evidently_drift(cur, ref, "a, b", num_method="wasserstein", num_threshold=0.5, drift_share=0.9)
     assert table["column"].tolist() == ["a", "b"] and set(table["threshold"]) == {0.5}
     assert table.set_index("column")["drifted"].to_dict() == {"a": True, "b": False}  # distances: drift is a score above it
     assert report["dataset_drift"] == 0.0
-    _, table, _ = _athena_evidently_drift(cur, ref, "c", cat_method="jensenshannon")
+    _, table, _ = _olympia_evidently_drift(cur, ref, "c", cat_method="jensenshannon")
     assert table.iloc[0]["method"].lower().startswith("jensen")
     with pytest.raises(ValueError, match="must be in both tables"):
-        _athena_evidently_drift(cur, ref, "a, nope")
+        _olympia_evidently_drift(cur, ref, "a, nope")
     with pytest.raises(ValueError, match="no columns in common"):
-        _athena_evidently_drift(cur.rename(columns=str.upper), ref)
+        _olympia_evidently_drift(cur.rename(columns=str.upper), ref)
 
 
 def test_no_drift_between_samples_of_the_same_data():
     ref, _ = frames()
-    report, table, _ = _athena_evidently_drift(ref.iloc[250:], ref.iloc[:250])
+    report, table, _ = _olympia_evidently_drift(ref.iloc[250:], ref.iloc[:250])
     assert report["drifted_columns"] == 0 and report["dataset_drift"] == 0.0 and not table["drifted"].any()
 
 
@@ -84,19 +84,19 @@ def test_prediction_drift():
     ref, cur = frames(shift=1.5)
     y = (ref["a"] + ref["b"] > 5).astype(int)
     clf = LogisticRegression().fit(ref[["a", "b"]], y)
-    report, table, _ = _athena_prediction_drift(clf, ref, cur)  # extra columns are ignored: the model names its features
+    report, table, _ = _olympia_prediction_drift(clf, ref, cur)  # extra columns are ignored: the model names its features
     assert report["prediction_drift"] == 1.0 and report["probability_drift"] == 1.0
     assert table["column"].tolist() == ["prediction", "probability"]
     same = ref.sample(frac=1, random_state=5)  # two halves of the same data
-    stable, _, _ = _athena_prediction_drift(clf, same.iloc[:250], same.iloc[250:])
+    stable, _, _ = _olympia_prediction_drift(clf, same.iloc[:250], same.iloc[250:])
     assert stable["prediction_drift"] == 0.0 and stable["probability_drift"] == 0.0
     proba = clf.predict_proba(same[["a", "b"]])[:, 1]
     assert stable["probability_drift_score"] == pytest.approx(stats.ks_2samp(proba[250:], proba[:250]).pvalue, rel=1e-9)
     reg = LinearRegression().fit(ref[["b"]], ref["a"])  # regression: a numeric prediction, no probability
-    r, t, _ = _athena_prediction_drift(reg, ref, cur)
+    r, t, _ = _olympia_prediction_drift(reg, ref, cur)
     assert "probability_drift" not in r and t["column"].tolist() == ["prediction"]
     with pytest.raises(ValueError, match="lacks the model's feature"):
-        _athena_prediction_drift(clf, ref, cur.drop(columns=["b"]))
+        _olympia_prediction_drift(clf, ref, cur.drop(columns=["b"]))
 
 
 def test_data_quality_matches_pandas():
@@ -104,7 +104,7 @@ def test_data_quality_matches_pandas():
     df = pd.DataFrame({"x": rng.normal(size=200), "const": 1, "cat": rng.choice(["p", "q"], 200)})
     df.loc[:19, "x"] = np.nan
     df = pd.concat([df, df.iloc[[50, 51]]], ignore_index=True)  # two copied rows
-    report, table, _ = _athena_data_quality(df)
+    report, table, _ = _olympia_data_quality(df)
     assert report["rows"] == 202 and report["columns"] == 3
     assert report["duplicated_rows"] == df.duplicated().sum() >= 2  # the copies, and the rows missing x that share a cat
     assert report["constant_columns"] == 1
@@ -115,7 +115,7 @@ def test_data_quality_matches_pandas():
     assert table.set_index("column").loc["cat", "unique"] == 2
 
     ref = df.drop(columns=["cat"]).assign(extra=0)
-    report, table, _ = _athena_data_quality(df, ref)
+    report, table, _ = _olympia_data_quality(df, ref)
     assert report["new_columns"] == 1 and report["missing_columns"] == 1 and report["reference.rows"] == 202
     assert table.set_index("column").loc["x", "reference_mean"] == pytest.approx(ref["x"].mean())
 

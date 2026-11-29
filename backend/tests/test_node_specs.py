@@ -3,9 +3,9 @@ import json
 
 import pytest
 
-import athena.nodes  # noqa: F401
-from athena.core.registry import CATEGORIES, NODE_META, NODE_REGISTRY
-from athena.sdk import config_defaults, node_spec, render_code
+import olympia.nodes  # noqa: F401
+from olympia.core.registry import CATEGORIES, NODE_META, NODE_REGISTRY
+from olympia.sdk import config_defaults, node_spec, render_code
 
 ALL = sorted(NODE_META)
 
@@ -47,7 +47,7 @@ def test_spec_is_consistent(node_type: str):
 @pytest.mark.parametrize("node_type", [t for t in ALL if NODE_META[t].code])
 def test_export_template_fills_from_defaults(node_type: str):
     """A node saved with an empty config must still export, and the result must be valid Python."""
-    from athena.core.codegen import output_vars, safe
+    from olympia.core.codegen import output_vars, safe
     meta = NODE_META[node_type]
     assert meta.code is not None
     values = {**config_defaults(meta), "id": "n1", "var": "n1", "label": meta.label,

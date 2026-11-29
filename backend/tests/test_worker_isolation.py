@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-import athena.core.executor as exe
-from athena.config import settings
-from athena.core.events import EventBroker
-from athena.schemas.pipeline import PipelineSpec
+import olympia.core.executor as exe
+from olympia.config import settings
+from olympia.core.events import EventBroker
+from olympia.schemas.pipeline import PipelineSpec
 
 IRIS_CSV = str(Path(__file__).parent / "fixtures" / "data" / "iris.csv")
 
@@ -92,7 +92,7 @@ async def test_stop_kills_a_node_that_ignores_cancellation(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_custom_code_can_be_disabled(monkeypatch):
-    monkeypatch.setenv("ATHENA_ALLOW_CUSTOM_CODE", "false")  # read by the worker's settings
+    monkeypatch.setenv("OLYMPIA_ALLOW_CUSTOM_CODE", "false")  # read by the worker's settings
     exe.pool.shutdown()  # the standby was started with the old environment
     events = await _run(_custom_code_spec("return df"), "iso-disabled")
     assert "disabled" in _finish(events, "n2").error.message

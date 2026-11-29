@@ -11,10 +11,10 @@ from sklearn.datasets import make_classification
 from sklearn.linear_model import LinearRegression, LogisticRegression
 from sklearn.metrics import average_precision_score
 
-from athena.core.handler import ExecutionContext
-from athena.nodes.calibration import PrCurveHandler, ThresholdTuneHandler
-from athena.nodes.eval import MetricsHandler
-from athena.nodes.stats import StatsLogitHandler, StatsOlsHandler
+from olympia.core.handler import ExecutionContext
+from olympia.nodes.calibration import PrCurveHandler, ThresholdTuneHandler
+from olympia.nodes.eval import MetricsHandler
+from olympia.nodes.stats import StatsLogitHandler, StatsOlsHandler
 
 
 def _ctx(config: dict, inputs: list) -> ExecutionContext:

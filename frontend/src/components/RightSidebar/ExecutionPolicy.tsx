@@ -58,7 +58,7 @@ export function ExecutionPolicy({ nodeId }: { nodeId: string }) {
               {policy.runtime && !runtimes.some(r => r.value === policy.runtime) && <option value={policy.runtime}>{policy.runtime} (missing)</option>}
             </select>
             {chosen?.hint && <div style={{ ...hint, color: 'var(--warning)' }}>{chosen.hint}</div>}
-            {onRunner && <div style={hint}>Runs on the machine serving athena-runner; its logs stream here while it runs and Stop cancels it there. File paths in this node's settings are that machine's.</div>}
+            {onRunner && <div style={hint}>Runs on the machine serving olympia-runner; its logs stream here while it runs and Stop cancels it there. File paths in this node's settings are that machine's.</div>}
             {onK8s && <div style={hint}>Runs as a Kubernetes Job in the connection's image; inputs and outputs go through its artifact store. Stop deletes the Job, and the node's timeout is the Job's deadline. Logs arrive when the node finishes.</div>}
             {onRay && <div style={hint}>Runs as a Ray task (a local cluster starts with the run, which takes a few seconds; add a Ray cluster under Connections for a remote one). Logs arrive when the node finishes; n_jobs work spreads over the cluster.</div>}
           </div>
@@ -74,7 +74,7 @@ export function ExecutionPolicy({ nodeId }: { nodeId: string }) {
           <div style={hint}>{onRay ? 'Reserved on the Ray cluster for this node.' : onK8s ? "The pod's requests and limits (GPUs as nvidia.com/gpu)." : onRunner ? 'Advisory on a runner (it runs a fixed number of jobs at once).' : 'Advisory on the local worker; enforced when the node runs on Ray or Kubernetes.'}</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <label style={label}>Timeout (seconds)</label>
-            <input style={input} type="number" min={1} placeholder="default (ATHENA_NODE_TIMEOUT_S)"
+            <input style={input} type="number" min={1} placeholder="default (OLYMPIA_NODE_TIMEOUT_S)"
               value={policy.timeout_s ?? ''} onChange={e => set({ timeout_s: e.target.value === '' ? null : Math.max(1, Number(e.target.value)) })} />
           </div>
           <div style={{ display: 'flex', gap: 8 }}>

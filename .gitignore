@@ -32,11 +32,12 @@ frontend/dist/
 .vite/
 *.tsbuildinfo
 
-# ---- Athena runtime / cache ----
-.athena/
-~/.athena/
+# ---- Olympia runtime / cache ----
+.olympia/
+~/.olympia/
+*.olympia
 *.athena
-autosave.athena
+autosave.olympia
 
 # ---- Generated artifacts & data ----
 *.pkl

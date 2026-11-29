@@ -1,16 +1,16 @@
-"""MLflow tracking and the model registry nodes, against Athena's local store (needs the mlflow extra)."""
+"""MLflow tracking and the model registry nodes, against Olympia's local store (needs the mlflow extra)."""
 from pathlib import Path
 
 import pytest
 
 mlflow = pytest.importorskip("mlflow")
 
-import athena.core.executor as exe  # noqa: E402
-from athena.config import settings  # noqa: E402
-from athena.core.codegen import pipeline_to_python  # noqa: E402
-from athena.core.events import EventBroker  # noqa: E402
-from athena.schemas.pipeline import PipelineSpec  # noqa: E402
-from athena.tracking.session import local_db, local_uri  # noqa: E402
+import olympia.core.executor as exe  # noqa: E402
+from olympia.config import settings  # noqa: E402
+from olympia.core.codegen import pipeline_to_python  # noqa: E402
+from olympia.core.events import EventBroker  # noqa: E402
+from olympia.schemas.pipeline import PipelineSpec  # noqa: E402
+from olympia.tracking.session import local_db, local_uri  # noqa: E402
 
 DATA_CSV = str(Path(__file__).parents[1] / "data.csv")
 
@@ -69,9 +69,9 @@ async def test_tracked_run_logs_params_metrics_code_and_model():
     assert run.info.status == "FINISHED"
     assert run.data.params["n4.n_estimators"] == "20"
     assert 0.5 < run.data.metrics["n5.accuracy"] <= 1.0
-    assert run.data.tags["athena.run_id"] == "trk-1"
-    artifacts = {a.path for a in _client().list_artifacts(info["run_id"], "athena")}
-    assert artifacts == {"athena/pipeline.json", "athena/pipeline.py"}
+    assert run.data.tags["olympia.run_id"] == "trk-1"
+    artifacts = {a.path for a in _client().list_artifacts(info["run_id"], "olympia")}
+    assert artifacts == {"olympia/pipeline.json", "olympia/pipeline.py"}
     logged = _client().search_logged_models(experiment_ids=[info["experiment_id"]])
     assert [m.name for m in logged] == ["n4"]
 
@@ -84,9 +84,9 @@ async def test_tracked_run_keeps_the_evidently_reports(tmp_path: Path):
                               [{"id": "e8", "source": "n1", "target": "dq"}]), "trk-dq")
     assert events[-1].status == "completed"
     run_id = _tracking_event(events)["run_id"]
-    reports = [a.path for a in _client().list_artifacts(run_id, "athena/reports/dq")]
-    assert reports == ["athena/reports/dq/report.html"]
-    local = _client().download_artifacts(run_id, "athena/reports/dq/report.html", str(tmp_path))
+    reports = [a.path for a in _client().list_artifacts(run_id, "olympia/reports/dq")]
+    assert reports == ["olympia/reports/dq/report.html"]
+    local = _client().download_artifacts(run_id, "olympia/reports/dq/report.html", str(tmp_path))
     assert "<html" in Path(local).read_text(encoding="utf-8").lower()
 
 
@@ -136,7 +136,7 @@ async def test_register_without_tracking_uses_the_local_store_then_load_it_back(
     register = [{"id": "r1", "type": "mlflow_register", "position": {"x": 5, "y": 0}, "config": {"model_name": "m2", "alias": "prod"}}]
     events = await _run(_pipeline("untracked-reg", None, register, [{"id": "e8", "source": "n4", "target": "r1"}]), "trk-6")
     assert events[-1].status == "completed"
-    assert _client().get_experiment_by_name("athena-registry") is not None
+    assert _client().get_experiment_by_name("olympia-registry") is not None
 
     # A second pipeline evaluates the registered model instead of training one.
     spec = _pipeline("load", None)
@@ -152,12 +152,12 @@ async def test_register_without_tracking_uses_the_local_store_then_load_it_back(
 @pytest.mark.asyncio
 async def test_runs_api_lists_tracked_runs():
     from fastapi.testclient import TestClient
-    from athena.main import app
+    from olympia.main import app
     await _run(_pipeline("api-runs", {"enabled": True}), "trk-8")
     body = TestClient(app).get("/api/tracking/runs", params={"experiment": "api-runs"}).json()
     assert len(body["runs"]) == 1
     run = body["runs"][0]
-    assert run["status"] == "FINISHED" and "n5.accuracy" in run["metrics"] and run["athena_run_id"] == "trk-8"
+    assert run["status"] == "FINISHED" and "n5.accuracy" in run["metrics"] and run["olympia_run_id"] == "trk-8"
 
 
 def test_registry_nodes_export_mlflow_code():

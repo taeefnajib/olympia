@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from athena.core.cron import CronError, describe, next_after, next_times, parse
+from olympia.core.cron import CronError, describe, next_after, next_times, parse
 
 T0 = datetime(2026, 11, 28, 10, 7, 30)  # a Saturday
 

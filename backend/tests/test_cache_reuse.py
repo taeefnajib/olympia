@@ -8,16 +8,16 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from athena.core.cache import (
+from olympia.core.cache import (
     ArtifactCache,
     compute_cache_key,
     read_index,
     source_fingerprint,
 )
-from athena.main import clear_cache
-from athena.nodes.snapshot import _athena_snapshot
-from athena.runtime.engine import run_spec
-from athena.schemas.pipeline import PipelineSpec
+from olympia.main import clear_cache
+from olympia.nodes.snapshot import _olympia_snapshot
+from olympia.runtime.engine import run_spec
+from olympia.schemas.pipeline import PipelineSpec
 
 BACKEND = Path(__file__).parents[1]
 
@@ -158,8 +158,8 @@ def test_fingerprints_follow_files_and_folders(tmp_path: Path):
 def test_downloads_work_for_cached_runs(tmp_path: Path, csv: Path, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from athena.config import settings
-    from athena.main import app
+    from olympia.config import settings
+    from olympia.main import app
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     run_a, run_b = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
     _run(_spec(csv), tmp_path / "cache", run_a)
@@ -180,13 +180,13 @@ def test_shutdown_cleanup(tmp_path: Path):
 
 def test_snapshot_is_content_addressed(tmp_path: Path):
     df = pd.DataFrame({"a": [1, 2, 3], "b": ["x", "y", "z"]})
-    p1, h1 = _athena_snapshot(df, tmp_path, "train")
+    p1, h1 = _olympia_snapshot(df, tmp_path, "train")
     mtime = os.stat(p1).st_mtime_ns
-    p2, h2 = _athena_snapshot(df.copy(), tmp_path, "train")
+    p2, h2 = _olympia_snapshot(df.copy(), tmp_path, "train")
     assert (p1, h1) == (p2, h2) and os.stat(p1).st_mtime_ns == mtime  # same data: same file, written once
     assert Path(p1).name == f"train-{h1}.parquet" and pd.read_parquet(p1).equals(df)
-    _, h3 = _athena_snapshot(df.assign(a=[1, 2, 4]), tmp_path, "train")
-    _, h4 = _athena_snapshot(df.astype({"a": float}), tmp_path, "train")
+    _, h3 = _olympia_snapshot(df.assign(a=[1, 2, 4]), tmp_path, "train")
+    _, h4 = _olympia_snapshot(df.astype({"a": float}), tmp_path, "train")
     assert len({h1, h3, h4}) == 3  # a changed value or type gives a new snapshot
-    _, h5 = _athena_snapshot(pd.DataFrame({"tags": [["a"], ["b"]]}), tmp_path)
+    _, h5 = _olympia_snapshot(pd.DataFrame({"tags": [["a"], ["b"]]}), tmp_path)
     assert len(h5) == 16

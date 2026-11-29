@@ -48,7 +48,7 @@ const STATUS: Record<string, [string, string]> = {
   completed: ['✓', 'var(--success)'], error: ['✗', 'var(--error)'], cancelled: ['■', 'var(--text-muted)'], running: ['●', 'var(--running)'],
 }
 
-/** Schedules: run saved pipelines on a cron schedule while Athena is running; history of their runs; export to Airflow / Dagster. */
+/** Schedules: run saved pipelines on a cron schedule while Olympia is running; history of their runs; export to Airflow / Dagster. */
 export function SchedulesModal() {
   const { setShowSchedulesModal, showToast } = useUiStore()
   const [items, setItems] = useState<Schedule[]>([])
@@ -127,7 +127,7 @@ export function SchedulesModal() {
         <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center' }}>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Schedules</div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>Run saved pipelines on a schedule while Athena is running, or export them to Airflow / Dagster</div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>Run saved pipelines on a schedule while Olympia is running, or export them to Airflow / Dagster</div>
           </div>
           <button onClick={close} aria-label="Close" style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 18 }}>×</button>
         </div>
@@ -151,7 +151,7 @@ export function SchedulesModal() {
           <div style={{ flex: 1, padding: '6px 22px 20px', overflowY: 'auto' }}>
             {!enabledGlobally && (
               <div role="note" style={{ marginTop: 12, padding: '8px 12px', border: '1px solid var(--warning)', borderRadius: 8, fontSize: 12, color: 'var(--warning)' }}>
-                The scheduler is off (ATHENA_SCHEDULER=false): schedules are kept but don't run. Run now still works.
+                The scheduler is off (OLYMPIA_SCHEDULER=false): schedules are kept but don't run. Run now still works.
               </div>
             )}
             <div style={label}>{current ? 'Schedule' : 'New schedule'}</div>
@@ -160,7 +160,7 @@ export function SchedulesModal() {
               <input aria-label="Name" style={input} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Nightly retrain" />
               <span>Pipeline file</span>
               <div style={{ display: 'flex', gap: 6 }}>
-                <input aria-label="Pipeline file" style={{ ...input, ...mono }} value={form.pipeline} onChange={e => setForm({ ...form, pipeline: e.target.value })} placeholder="C:\path\pipeline.athena" />
+                <input aria-label="Pipeline file" style={{ ...input, ...mono }} value={form.pipeline} onChange={e => setForm({ ...form, pipeline: e.target.value })} placeholder="C:\path\pipeline.olympia" />
                 {library.length > 0 && (
                   <select aria-label="Saved pipelines" style={{ ...input, width: 170 }} value="" onChange={e => e.target.value && setForm({ ...form, pipeline: e.target.value })}>
                     <option value="">Saved pipelines…</option>
@@ -199,7 +199,7 @@ export function SchedulesModal() {
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 10, lineHeight: 1.6 }}>
               The saved file runs (not the canvas): save your changes to it for the next run to use them. Times are this computer's local time.
-              Runs only happen while Athena is running; ones missed while it was closed aren't caught up, and a run never starts while another is going.
+              Runs only happen while Olympia is running; ones missed while it was closed aren't caught up, and a run never starts while another is going.
               To retrain only when data drifts, put a Quality Gate (rule <span style={mono}>dataset_drift == 1</span>, when a rule fails: <b>skip</b>) before training.
             </div>
             {current && (

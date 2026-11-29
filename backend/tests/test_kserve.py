@@ -11,14 +11,14 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from athena.config import settings
-from athena.connectors import kubernetes as kube
-from athena.connectors import store
-from athena.main import app
-from athena.runtime.engine import run_spec
-from athena.schemas.pipeline import PipelineSpec, Resources
-from athena.serving import builds, endpoints, kserve
-from athena.serving.bundle import bundle_from_run
+from olympia.config import settings
+from olympia.connectors import kubernetes as kube
+from olympia.connectors import store
+from olympia.main import app
+from olympia.runtime.engine import run_spec
+from olympia.schemas.pipeline import PipelineSpec, Resources
+from olympia.serving import builds, endpoints, kserve
+from olympia.serving.bundle import bundle_from_run
 
 client = TestClient(app)
 BACKEND = Path(__file__).parents[1]
@@ -103,7 +103,7 @@ def test_manifest():
     p = m["spec"]["predictor"]
     c = p["containers"][0]
     assert m["kind"] == "InferenceService" and m["metadata"] == {"name": "churn-model", "namespace": "models",
-                                                                  "labels": {"app.kubernetes.io/managed-by": "athena", "athena/model": "churn-model"}}
+                                                                  "labels": {"app.kubernetes.io/managed-by": "olympia", "olympia/model": "churn-model"}}
     assert c["image"] == "ghcr.io/me/churn-model:3" and c["ports"] == [{"containerPort": 8000, "protocol": "TCP"}]
     assert c["readinessProbe"]["httpGet"] == {"path": "/health", "port": 8000}
     assert c["resources"] == {"requests": {"cpu": "1", "memory": "2048Mi"}, "limits": {"memory": "2048Mi"}}
@@ -150,7 +150,7 @@ def test_errors_are_explained(cluster: FakeCustomObjects, bundle: dict):
     assert "isn't a Kubernetes cluster connection" in res.json()["detail"]["detail"]
 
     client.post(f"/api/serving/bundles/{slug}/kserve", json={"connection": "prod", "image": "ghcr.io/me/m:1"})
-    cluster.objects.clear()  # deleted with kubectl behind Athena's back
+    cluster.objects.clear()  # deleted with kubectl behind Olympia's back
     st = client.get(f"/api/serving/bundles/{slug}/kserve").json()
     assert not st["deployed"] and "no longer exists" in st["message"]
 
@@ -185,7 +185,7 @@ def test_service_answers_the_kserve_v1_protocol(bundle: dict):
     with urllib.request.urlopen(f"{url}/v1/models/{slug}", timeout=10) as r:
         assert json.loads(r.read())["ready"] is True
     metrics = urllib.request.urlopen(f"{url}/metrics", timeout=10).read().decode()
-    assert 'athena_requests_total{status="200"} 3' in metrics  # V1 calls are measured too
+    assert 'olympia_requests_total{status="200"} 3' in metrics  # V1 calls are measured too
 
 
 def test_push(bundle: dict, tmp_path: Path, monkeypatch):

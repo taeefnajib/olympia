@@ -11,7 +11,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: unknown) {
-    console.error('Athena UI crashed:', error, info)
+    console.error('Olympia UI crashed:', error, info)
   }
 
   reset = () => this.setState({ error: null })
@@ -30,7 +30,7 @@ export class ErrorBoundary extends Component<Props, State> {
           borderRadius: 12, padding: 24, boxShadow: 'var(--shadow-lg)',
         }}>
           <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--error)', marginBottom: 8 }}>
-            Athena ran into a problem
+            Olympia ran into a problem
           </div>
           <div style={{ fontSize: 13, color: 'var(--text-dim)', marginBottom: 16, lineHeight: 1.6 }}>
             The UI hit an unexpected error and stopped rendering. Try resetting below; if that doesn't work, reload the page.
