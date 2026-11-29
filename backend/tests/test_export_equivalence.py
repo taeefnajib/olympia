@@ -325,6 +325,27 @@ def test_text_embeddings_and_fine_tuning(tmp_path: Path, tiny_text_model: Path):
     assert ns["report_ft_m"]["accuracy"] > 0.8  # fine-tuned on raw text, compared with the export metric by metric
 
 
+def test_onnx_export(tmp_path: Path):
+    pytest.importorskip("skl2onnx")
+    pytest.importorskip("onnxruntime")
+    g = G()
+    g.n("csv", "csv_loader", path=str(BACKEND / "data.csv"))
+    g.n("imp", "imputer", strategy="median"); g.e("csv", "imp")
+    g.n("tt", "train_test", stratify=True); g.e("imp", "tt")
+    g.model("xg", "xgb", "tt", n_estimators=30)
+    g.n("thr", "threshold_tune", cv=3); g.e("xg", "thr", 0, 0); g.e("tt", "thr", 0, 1); g.e("tt", "thr", 1, 2)
+    for nid, src, path in [("ox", "xg", "onnx/xgb.onnx"), ("othr", "thr", "onnx/threshold.onnx")]:
+        g.n(nid, "onnx_export", path=path); g.e(src, nid, 0, 0); g.e("tt", nid, 2, 1)
+    g.n("reg", "csv_loader", path=str(BACKEND / "regression_data.csv"))
+    g.n("rimp", "imputer", strategy="median"); g.e("reg", "rimp")
+    g.n("rtt", "train_test", stratify=False); g.e("rimp", "rtt")
+    g.model("lgr", "lgbm_reg", "rtt", metrics_task="regression", n_estimators=40)
+    g.n("oreg", "onnx_export", path="onnx/lgbm.onnx"); g.e("lgr", "oreg", 0, 0); g.e("rtt", "oreg", 2, 1)
+    ns = run_both(g.spec(), tmp_path)  # the reports, compared value by value, include each file's size
+    assert all(ns[f"report_{n}"]["verified"] == 1.0 for n in ("ox", "othr", "oreg"))
+    assert (tmp_path / "onnx" / "threshold.onnx").exists()
+
+
 def test_forecasting_nodes(tmp_path: Path):
     g = G()
     g.n("csv", "csv_loader", path=str(BACKEND / "timeseries_data.csv"))
@@ -453,6 +474,8 @@ def test_every_template_is_exercised():
     templated = {t for t, m in NODE_META.items() if m.code is not None and not t.startswith("test_plugin")}
     if importlib.util.find_spec("torch") is None:  # an optional extra; test_pytorch_networks is skipped without it
         elsewhere |= {"torch_mlp", "torch_mlp_reg"}
+    if importlib.util.find_spec("skl2onnx") is None or importlib.util.find_spec("onnxruntime") is None:
+        elsewhere |= {"onnx_export"}  # test_onnx_export is skipped without the extra
     if importlib.util.find_spec("transformers") is None:  # test_text_embeddings_and_fine_tuning is skipped without it
         elsewhere |= {"embedding", "hf_text_classifier"}
     missing = templated - COVERED - elsewhere
