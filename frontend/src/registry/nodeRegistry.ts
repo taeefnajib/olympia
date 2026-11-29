@@ -17,7 +17,7 @@ export type ConfigField = FieldBase & (
   /** A saved connection's name; `connector` limits the choices to one connector type, or a comma-separated list of types. */
   | { type: 'connection'; default: string; connector?: string; empty_label?: string }
   /** A resource (endpoint, table, ...) of the connection held in the `connection_field` field. */
-  | { type: 'resource'; default: string; connection_field?: string }
+  | { type: 'resource'; default: string; connection_field?: string; empty_label?: string }
   /** Code with syntax highlighting (CodeMirror). */
   | { type: 'code'; default: string; language?: 'python' | 'sql' }
 )
@@ -69,7 +69,7 @@ export const CATEGORY_META: Record<string, CategoryMeta> = {}
 // Built-in categories have theme-aware colours in globals.css (--cat-<id>).
 const THEMED_CATEGORIES = new Set([
   'data', 'quality', 'feature', 'balance', 'split', 'model',
-  'advanced', 'ensemble', 'eval', 'interp', 'deploy', 'monitor', 'cluster', 'forecast',
+  'advanced', 'ensemble', 'eval', 'interp', 'deploy', 'monitor', 'cluster', 'forecast', 'llm',
 ])
 
 /** A stable colour for categories added by plugins (no CSS variable). */

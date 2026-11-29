@@ -27,6 +27,7 @@ CATEGORIES: dict[str, dict[str, str]] = {
     "interp":   {"label": "Interpretability", "icon": "◑"},
     "deploy":   {"label": "Deployment",       "icon": "⊳"},
     "monitor":  {"label": "Monitoring",       "icon": "◐"},
+    "llm":      {"label": "AI (LLM)",         "icon": "✦"},
 }
 
 

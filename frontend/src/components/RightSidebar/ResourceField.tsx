@@ -4,7 +4,7 @@ interface ResourceItem { path: string; name: string; kind: string }
 
 /** A resource (endpoint, table, ...) of the connection chosen in a sibling field, from
  *  GET /api/connections/{name}/resources. Falls back to free text when there's no connection or no list. */
-export function ResourceField({ value, connection, onChange }: { value: string; connection: string; onChange: (v: string) => void }) {
+export function ResourceField({ value, connection, onChange, emptyLabel }: { value: string; connection: string; onChange: (v: string) => void; emptyLabel?: string }) {
   const [items, setItems] = useState<ResourceItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -27,7 +27,7 @@ export function ResourceField({ value, connection, onChange }: { value: string; 
   if (!items || items.length === 0) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <input style={style} value={value} onChange={e => onChange(e.target.value)} placeholder={connection ? 'Loading resources…' : 'Choose a connection first'} />
+        <input style={style} value={value} onChange={e => onChange(e.target.value)} placeholder={emptyLabel ?? (connection ? 'Loading resources…' : 'Choose a connection first')} />
         {error && <div style={{ fontSize: 10, color: 'var(--warning)' }}>Couldn't list resources: {error}</div>}
       </div>
     )
@@ -35,7 +35,7 @@ export function ResourceField({ value, connection, onChange }: { value: string; 
   const known = items.some(i => i.path === value)
   return (
     <select style={{ ...style, cursor: 'pointer' }} value={value} onChange={e => onChange(e.target.value)}>
-      <option value="">Choose…</option>
+      <option value="">{emptyLabel ?? 'Choose…'}</option>
       {items.map(i => <option key={i.path} value={i.path}>{i.name}</option>)}
       {value && !known && <option value={value}>{value} (not offered by this connection)</option>}
     </select>

@@ -173,7 +173,7 @@ function SettingsTab({ spec, config, nodeId, onChange }: { spec: NodeSpec; confi
               <CodeEditor value={String(val)} language={field.language ?? 'python'} onChange={update} ariaLabel={field.label} />
             )}
             {field.type === 'resource' && (
-              <ResourceField value={String(val)} onChange={update}
+              <ResourceField value={String(val)} onChange={update} emptyLabel={field.empty_label}
                              connection={String((field.connection_field && config[field.connection_field]) ?? '')} />
             )}
             {field.type === 'connection' && <ConnectionField value={String(val)} connector={field.connector} emptyLabel={field.empty_label} onChange={update} />}
