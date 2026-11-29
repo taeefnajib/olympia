@@ -1,8 +1,8 @@
 import pytest
 from pathlib import Path
 from unittest.mock import MagicMock
-from athena.nodes.data import CsvLoaderHandler
-from athena.core.handler import ExecutionContext
+from olympia.nodes.data import CsvLoaderHandler
+from olympia.core.handler import ExecutionContext
 import structlog
 
 

@@ -2,8 +2,8 @@ import pytest
 import pandas as pd
 import numpy as np
 from pathlib import Path
-from athena.nodes.quality import ImputerHandler, DupRemoverHandler
-from athena.core.handler import ExecutionContext
+from olympia.nodes.quality import ImputerHandler, DupRemoverHandler
+from olympia.core.handler import ExecutionContext
 import structlog
 
 

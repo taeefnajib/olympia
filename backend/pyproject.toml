@@ -1,5 +1,5 @@
 [project]
-name = "athena-backend"
+name = "olympia-backend"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
@@ -30,7 +30,7 @@ dependencies = [
 ]
 
 [project.scripts]
-athena-runner = "athena.runner.__main__:main"  # serve a machine as a runner (runtime "runner:<connection>")
+olympia-runner = "olympia.runner.__main__:main"  # serve a machine as a runner (runtime "runner:<connection>")
 
 [project.optional-dependencies]
 postgres = ["psycopg[binary]>=3.2.0"]
@@ -55,16 +55,16 @@ dev = [
     "httpx>=0.27.0",
 ]
 
-# Athena loads nodes and connectors from these entry point groups; third-party plugins use the same ones.
-[project.entry-points."athena.nodes"]
-builtin = "athena.nodes"
-tracking = "athena.tracking"
+# Olympia loads nodes and connectors from these entry point groups; third-party plugins use the same ones.
+[project.entry-points."olympia.nodes"]
+builtin = "olympia.nodes"
+tracking = "olympia.tracking"
 
-[project.entry-points."athena.connectors"]
-builtin = "athena.connectors"
+[project.entry-points."olympia.connectors"]
+builtin = "olympia.connectors"
 
 [tool.hatch.build.targets.wheel]
-packages = ["athena"]
+packages = ["olympia"]
 
 [build-system]
 requires = ["hatchling"]

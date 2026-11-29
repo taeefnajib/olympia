@@ -4,7 +4,7 @@
 
 ## 1. Mandate
 
-The backend is the **brain** of Athena. It owns:
+The backend is the **brain** of Olympia. It owns:
 
 1. The canonical node registry — the actual ML logic.
 2. DAG validation, topological scheduling, and execution.
@@ -36,10 +36,10 @@ Avoid: Flask, Django, Celery (overkill for single-user), tensorflow/pytorch (out
 ## 3. Directory layout
 
 ```
-backend/athena/
+backend/olympia/
 ├── __init__.py
 ├── main.py                   # FastAPI app: include_router, CORS, startup/shutdown
-├── config.py                 # Settings via pydantic-settings; reads ATHENA_* env vars
+├── config.py                 # Settings via pydantic-settings; reads OLYMPIA_* env vars
 │
 ├── api/
 │   ├── __init__.py
@@ -85,9 +85,9 @@ backend/athena/
 │
 ├── storage/
 │   ├── __init__.py
-│   ├── files.py              # save/load .athena files
+│   ├── files.py              # save/load .olympia files
 │   ├── schedules.py          # schedules.json: cron schedules of saved pipelines + run history
-│   └── autosave.py           # autosave dir at ~/.athena/autosave/
+│   └── autosave.py           # autosave dir at ~/.olympia/autosave/
 │
 ├── scheduling/
 │   └── scheduler.py          # the asyncio loop that starts due schedules
@@ -134,11 +134,11 @@ class NodeHandler(Protocol):
     def __call__(self, ctx: ExecutionContext) -> HandlerResult: ...
 ```
 
-A handler is a callable class defined once with the node SDK (`athena.sdk`). The `@node` decorator holds everything the frontend needs (label, category, ports, form hints, export template), so there is no second registry:
+A handler is a callable class defined once with the node SDK (`olympia.sdk`). The `@node` decorator holds everything the frontend needs (label, category, ports, form hints, export template), so there is no second registry:
 
 ```python
 # nodes/quality.py
-from athena.sdk import Port, node, ui
+from olympia.sdk import Port, node, ui
 
 @node(
     "imputer", label="Missing Value Imputer", category="quality",
@@ -164,7 +164,7 @@ class ImputerHandler:
         )
 ```
 
-**Replay steps (serving).** A preprocessing handler also returns `replay=`: a plain dict (`{"kind": ..., ...}`) holding what it learned (fitted scikit-learn objects, column lists) that `serving/replay_core.py` can redo on new rows, so deployed models take raw data. Row filters and balancing return `{"kind": "skip"}` (training only). A node that changes values but returns no replay step cuts the chain: requests then start after it. Keep replay steps free of Athena classes (bundles must run without Athena) and add the kind to `replay_core.py` if you need a new one. A node with several data inputs can still be replayed by naming the input requests arrive on (`"follow_port"`): Data Merge does, as a `lookup` that left-joins requests with the right table it saw in training (only for inner/left joins with unique keys on the right). An optional `"note"` is appended to the step's label in the Serving window.
+**Replay steps (serving).** A preprocessing handler also returns `replay=`: a plain dict (`{"kind": ..., ...}`) holding what it learned (fitted scikit-learn objects, column lists) that `serving/replay_core.py` can redo on new rows, so deployed models take raw data. Row filters and balancing return `{"kind": "skip"}` (training only). A node that changes values but returns no replay step cuts the chain: requests then start after it. Keep replay steps free of Olympia classes (bundles must run without Olympia) and add the kind to `replay_core.py` if you need a new one. A node with several data inputs can still be replayed by naming the input requests arrive on (`"follow_port"`): Data Merge does, as a `lookup` that left-joins requests with the right table it saw in training (only for inner/left joins with unique keys on the right). An optional `"note"` is appended to the step's label in the Serving window.
 
 **Rules for handlers:**
 - Validate config via the Pydantic schema; raise `ValueError` with a clean message on bad input. The executor catches and converts to a `node_finish: error` event.
@@ -180,7 +180,7 @@ class ImputerHandler:
 Two parts, single-pipeline-at-a-time:
 
 - **`runtime/engine.py`** walks the DAG and calls handlers. It is synchronous and runs **only inside a worker process** (`runtime/worker.py`), one fresh process per run. A warm standby worker has already imported the nodes, so runs start fast.
-- **`core/executor.py`** is the supervisor inside the API server. It hands the run to a worker, relays the worker's events (sent over a `Pipe`, so they survive the worker dying) to the broker, and enforces per-node timeouts (`ATHENA_NODE_TIMEOUT_S`), hard cancellation after a grace period, and crash reporting.
+- **`core/executor.py`** is the supervisor inside the API server. It hands the run to a worker, relays the worker's events (sent over a `Pipe`, so they survive the worker dying) to the broker, and enforces per-node timeouts (`OLYMPIA_NODE_TIMEOUT_S`), hard cancellation after a grace period, and crash reporting.
 
 The sketch below shows the engine's logic; the real code lives in `runtime/engine.py`.
 
@@ -234,7 +234,7 @@ async def execute(spec: PipelineSpec, run_id: str, broker: EventBroker,
 Key requirements:
 - **Node code never runs in the API process.** Handlers, `custom_code` included, run in the worker. Don't import or call handlers from API routes.
 - **Cancellation** is cooperative first: the worker checks a flag between nodes, and handlers can poll `ctx.cancelled()`. If the in-flight node hasn't finished `CANCEL_GRACE_S` after Stop, the supervisor kills the worker and reports the node as cancelled.
-- **Timeouts and crashes are user-visible errors**: a node over `ATHENA_NODE_TIMEOUT_S`, or a worker that dies (segfault, `os._exit`, out of memory), becomes `node_finish: error` + `run_finish: error`, and the run slot is freed.
+- **Timeouts and crashes are user-visible errors**: a node over `OLYMPIA_NODE_TIMEOUT_S`, or a worker that dies (segfault, `os._exit`, out of memory), becomes `node_finish: error` + `run_finish: error`, and the run slot is freed.
 - **Logs**: `ctx.logger` is a `NodeLogger`; every call becomes a `node_log` WS event.
 - **Single run at a time.** A second `POST /run` while one is active returns 409.
 - **Cache key** = SHA256 of `(node.type, canonical_json(node.config), [parent_cache_keys], fingerprint of local paths in the config)`, shared across runs (`core/cache.py`, store in `cache/store/`, per-run `index.json`). Skip the handler if the key hits and the node is reusable (`node.cache` and `@node(reusable=True)`, the default). `reusable=False` nodes (file writers, model registration, SQL/API/cloud sources, custom code) always execute and are keyed by a content digest of their outputs (no path fingerprint: their paths are outputs), so downstream reuse follows the data.
@@ -278,7 +278,7 @@ If a client connects after the run has already finished, send the buffered final
 
 ## 7. The node registry
 
-`@node` (in `athena/sdk/node.py`) registers into `core/registry.py`: `NODE_REGISTRY` (type → handler instance), `NODE_META` (type → `NodeMeta`) and `CATEGORIES`. Built-in nodes register when `athena.nodes` is imported; plugins register through the `athena.nodes` entry point (see Plugins below). A plugin that introduces a category calls `register_category()` first.
+`@node` (in `olympia/sdk/node.py`) registers into `core/registry.py`: `NODE_REGISTRY` (type → handler instance), `NODE_META` (type → `NodeMeta`) and `CATEGORIES`. Built-in nodes register when `olympia.nodes` is imported; plugins register through the `olympia.nodes` entry point (see Plugins below). A plugin that introduces a category calls `register_category()` first.
 
 `GET /api/nodes` serves `node_spec()` for every node plus the categories. **The frontend builds its library and inspector forms from this response**; it has no node definitions of its own.
 
@@ -287,15 +287,15 @@ Rules:
 - `available=False, unavailable_reason=...` hides a not-yet-implemented node from the library while keeping old pipelines loadable. Prefer not adding stubs at all.
 - `tests/test_node_specs.py` checks every node: UI hints match `Config`, select defaults are among the options, ports are unique, and export templates fill from defaults.
 
-`custom_code` executes user-supplied Python. It runs in the worker like every handler, and is refused when `ATHENA_ALLOW_CUSTOM_CODE=false`.
+`custom_code` executes user-supplied Python. It runs in the worker like every handler, and is refused when `OLYMPIA_ALLOW_CUSTOM_CODE=false`.
 
 ### Plugins
 
-`athena/plugins.py: load_plugins()` imports the built-ins (`athena.nodes`, `athena.connectors`) and every package declaring the `athena.nodes` / `athena.connectors` entry points. It runs once per process: in the API server (at import of `main`, `api/nodes`, `codegen`) and in each worker. A plugin that fails to import is recorded (`GET /api/plugins`) and skipped. The authoring guide is `docs/PLUGINS.md`.
+`olympia/plugins.py: load_plugins()` imports the built-ins (`olympia.nodes`, `olympia.connectors`) and every package declaring the `olympia.nodes` / `olympia.connectors` entry points. It runs once per process: in the API server (at import of `main`, `api/nodes`, `codegen`) and in each worker. A plugin that fails to import is recorded (`GET /api/plugins`) and skipped. The authoring guide is `docs/PLUGINS.md`.
 
 ### Connectors and connections
 
-- **Connector** (`athena/sdk/connector.py`, `@connector`): a type of external system. It declares a Pydantic `Config` (`SecretStr` fields are secrets) and implements `test`, `list` and `read`. Built-in: `sql` (`connectors/sql.py`, SQLAlchemy; DB drivers are optional extras `postgres`, `mysql`, `duckdb`, `mssql`).
+- **Connector** (`olympia/sdk/connector.py`, `@connector`): a type of external system. It declares a Pydantic `Config` (`SecretStr` fields are secrets) and implements `test`, `list` and `read`. Built-in: `sql` (`connectors/sql.py`, SQLAlchemy; DB drivers are optional extras `postgres`, `mysql`, `duckdb`, `mssql`).
 - **Connection** (`connectors/store.py`): a user's saved, named configuration in `<data_dir>/connections.json`. Secret fields hold only a marker there; the values live in the OS keychain (`connectors/secrets.py`, `keyring`) or are `env://VAR` references resolved at use time.
 - Nodes take a connection by **name** (`ui(widget="connection", connector="sql")`) and resolve it in the worker with `resolve_connection(name)`. Never put credentials in node config, specs, logs, previews or exported code; exports read them from environment variables.
 - API: `GET /api/connectors`, `GET/PUT /api/connections`, `GET/DELETE /api/connections/{name}`, `POST /api/connections/test`, `GET /api/connections/{name}/resources`. Secrets are write-only: responses say only whether one is set (and show `env://` references).
@@ -303,9 +303,9 @@ Rules:
 
 ### Experiment tracking and the model registry (MLflow)
 
-- `athena/tracking/` (optional extra `athena-backend[mlflow]`; MLflow is imported lazily, so Athena runs without it).
+- `olympia/tracking/` (optional extra `olympia-backend[mlflow]`; MLflow is imported lazily, so Olympia runs without it).
 - **Destination:** `session.mlflow_session(connection)` points MLflow at a saved `mlflow` connection or, for `""`, the local store (`<data_dir>/mlflow/mlflow.db` + `artifacts/`). MLflow state is process-global: always go through the session, which restores it.
-- **Observer:** `runtime/observers.py` is the generic hook (`on_run_start`, `on_node_finish`, `on_run_finish`, optional `abandon`). `tracking/observer.py` logs a tracked run: params `<node_id>.<field>`, metrics `<node_id>.<metric>`, `athena/pipeline.json` + `athena/pipeline.py`, and every `model` output (cloudpickle, pinned pip requirements). Observer errors become `run_info` warnings and close the MLflow run as FAILED; they never fail the pipeline. If the supervisor kills a worker, it marks the tracked run KILLED/FAILED.
+- **Observer:** `runtime/observers.py` is the generic hook (`on_run_start`, `on_node_finish`, `on_run_finish`, optional `abandon`). `tracking/observer.py` logs a tracked run: params `<node_id>.<field>`, metrics `<node_id>.<metric>`, `olympia/pipeline.json` + `olympia/pipeline.py`, and every `model` output (cloudpickle, pinned pip requirements). Observer errors become `run_info` warnings and close the MLflow run as FAILED; they never fail the pipeline. If the supervisor kills a worker, it marks the tracked run KILLED/FAILED.
 - **Nodes:** `mlflow_register` (into the tracking destination, reusing the model the run already logged; local store when untracked) and `mlflow_load` (by alias or version, from any destination).
 - **API:** `GET /api/tracking/status`, `POST /api/tracking/local/init` (the one-time ~20 s store creation), `GET /api/tracking/experiments`, `GET /api/tracking/runs`.
 - Tests use the `mlflow_local_store` fixture (conftest): one template store per session, copied per test; creating a store costs ~20 s.
@@ -319,10 +319,10 @@ Rules:
 
 ### REST APIs (dlt)
 
-- `connectors/http_api.py` (extra `athena-backend[api]`): the `http_api` connector and `fetch_frame`, which runs dlt's declarative REST source into a DuckDB file in a short-lived temp folder (dlt's paths are deep; Windows caps paths at 260 characters) and reads the root table back with DuckDB. `nodes/api.py` is the API Fetch node.
+- `connectors/http_api.py` (extra `olympia-backend[api]`): the `http_api` connector and `fetch_frame`, which runs dlt's declarative REST source into a DuckDB file in a short-lived temp folder (dlt's paths are deep; Windows caps paths at 260 characters) and reads the root table back with DuckDB. `nodes/api.py` is the API Fetch node.
 - **No telemetry:** the module sets `RUNTIME__DLTHUB_TELEMETRY=false` before dlt loads; codegen's `PRELUDE` does the same at the top of any exported script that imports dlt.
 - Tests use a local mock API (`tests/test_api_ingestion.py`) covering every pagination style and auth method; never call real APIs in tests.
-- **SaaS apps:** `connectors/saas_presets.py` is data (base URL, auth, paginator, resources per app); `connectors/saas.py` generates one connector per preset (`saas_<app>`, only that app's credentials) and builds the dlt config; `nodes/api.py: saas_fetch` reads it. Stripe and Zendesk page with "has more + cursor/last id", which `connectors/saas_paginator.py: _AthenaHasMorePaginator` handles (imported only when fetching; copied verbatim into exports). Add an app by adding a preset and a mock in `tests/test_saas.py` that is strict where the real API is.
+- **SaaS apps:** `connectors/saas_presets.py` is data (base URL, auth, paginator, resources per app); `connectors/saas.py` generates one connector per preset (`saas_<app>`, only that app's credentials) and builds the dlt config; `nodes/api.py: saas_fetch` reads it. Stripe and Zendesk page with "has more + cursor/last id", which `connectors/saas_paginator.py: _OlympiaHasMorePaginator` handles (imported only when fetching; copied verbatim into exports). Add an app by adding a preset and a mock in `tests/test_saas.py` that is strict where the real API is.
 - Widgets: `connection` takes `connector="a,b"` (any of several types); `resource` with `connection_field=` lists the chosen connection's `list()` (GET `/api/connections/{name}/resources`); `code` with `language="python"|"sql"` is a code editor (Custom Code, SQL Query, SQL Transform).
 
 ### Subflows
@@ -333,46 +333,46 @@ Rules:
 ### Serving
 
 - `serving/bundle.py`: `bundle_from_run(name, spec, run_id, node_id, port)` loads the model from the run (`core/artifacts.py`), finds its training features by following model inputs back to an `X_train` input (`training_source`), builds the preprocessing chain (`serving/chain.py`) and writes `<data_dir>/models/<slug>/` (with `preprocessing.joblib` and `preprocess.py`, a verbatim copy of `serving/replay_core.py`).
-- `serving/chain.py`: walks upstream from the training input to the data source collecting `HandlerResult.replay` steps (splits drop the target; `skip` steps are training-only; the first node without a step, or with several data inputs, cuts the chain), ends with the model's feature order, then verifies: replayed on the raw training rows the chain must reproduce the split's `X_train` exactly, otherwise it falls back to model-ready features and says why. Requirements come from the modules the model's pickle actually references (a recording `Unpickler`), mapped to installed distributions and pinned; `needs_athena` flags models pickled with Athena's own classes. Example values are medians / modes, never real rows.
-- `serving/templates.py`: the standalone `service.py` (FastAPI), BentoML service, bentofile, Dockerfile and README. Keep them free of Athena imports.
+- `serving/chain.py`: walks upstream from the training input to the data source collecting `HandlerResult.replay` steps (splits drop the target; `skip` steps are training-only; the first node without a step, or with several data inputs, cuts the chain), ends with the model's feature order, then verifies: replayed on the raw training rows the chain must reproduce the split's `X_train` exactly, otherwise it falls back to model-ready features and says why. Requirements come from the modules the model's pickle actually references (a recording `Unpickler`), mapped to installed distributions and pinned; `needs_olympia` flags models pickled with Olympia's own classes. Example values are medians / modes, never real rows.
+- `serving/templates.py`: the standalone `service.py` (FastAPI), BentoML service, bentofile, Dockerfile and README. Keep them free of Olympia imports.
 - `serving/kserve.py`: `manifest` (an InferenceService: the bundle image as `kserve-container` on port 8000 with a `/health` readiness probe, replicas, resources, the connection's service account and pull secret), `to_yaml`, and `deploy` / `status` / `undeploy` through a Kubernetes connection's `CustomObjectsApi` (`connectors/kubernetes.py: custom_objects`, the seam tests replace). Deploy creates, or on 409 replaces with the current `resourceVersion`; where it went is saved in `<bundle>/kserve.json`. `service.py` answers KServe's V1 protocol (`/v1/models/<name>` and `:predict` with `instances`, objects or lists in feature order), measured like `/predict`. Builds take an image name (`IMAGE_RE`) and a `push` target (default: the last built image).
-- **Batch:** `nodes/batch.py: batch_predict` (`reusable=False`: a bundle can be re-packaged under the same name) scores a table with a bundle through `_athena_bundle_predict`, which loads the bundle's own `preprocess.py` (so a bundle keeps working with the preprocessing it was made with) and is copied verbatim into exports. `service.py --predict-file IN --output OUT` is the same outside Athena; tests check the two agree.
+- **Batch:** `nodes/batch.py: batch_predict` (`reusable=False`: a bundle can be re-packaged under the same name) scores a table with a bundle through `_olympia_bundle_predict`, which loads the bundle's own `preprocess.py` (so a bundle keeps working with the preprocessing it was made with) and is copied verbatim into exports. `service.py --predict-file IN --output OUT` is the same outside Olympia; tests check the two agree.
 - `serving/builds.py`: *Build* runs the user's own `docker build -t <slug>:latest .` or `bentoml build -f bentofile.yaml .` in the bundle folder as a background process (one per bundle; output in `build.log`, the last result in `build.json`; stopped at shutdown and when the bundle is deleted). `tools()` only checks the commands exist; a stopped Docker daemon shows up in the log. API: `GET /api/serving/tools`, `POST/GET/DELETE /api/serving/bundles/{slug}/build`. Tests use `TOOL_OVERRIDES` with a stand-in script, never real Docker.
-- `serving/endpoints.py`: each endpoint is `python service.py --exit-with-parent` in its own process on a free 127.0.0.1 port (user models never load in the API process). Its stdin is a pipe Athena holds, so the service exits when Athena does, even after a crash; `stop_all()` runs at shutdown too. API: `api/serving.py` (`/api/serving/bundles`, `/api/serving/endpoints/{slug}`, `.../predict` for the test console).
+- `serving/endpoints.py`: each endpoint is `python service.py --exit-with-parent` in its own process on a free 127.0.0.1 port (user models never load in the API process). Its stdin is a pipe Olympia holds, so the service exits when Olympia does, even after a crash; `stop_all()` runs at shutdown too. API: `api/serving.py` (`/api/serving/bundles`, `/api/serving/endpoints/{slug}`, `.../predict` for the test console).
 
 ### Quality gates, fairness, model cards
 
-- `nodes/gates.py`: `quality_gate` (inputs: up to three reports and an optional model; outputs: the model, passed through, and a report) and `fairness_check`. `_athena_check_rules` / `_athena_fairness` are self-contained and copied into exports. A failing gate with `on_fail="stop"` raises, so the engine halts everything downstream of it: that is the enforcement.
+- `nodes/gates.py`: `quality_gate` (inputs: up to three reports and an optional model; outputs: the model, passed through, and a report) and `fairness_check`. `_olympia_check_rules` / `_olympia_fairness` are self-contained and copied into exports. A failing gate with `on_fail="stop"` raises, so the engine halts everything downstream of it: that is the enforcement.
 - `serving/card.py`: `gather_evidence` collects, from the run, the reports of nodes that consumed the deployed model and the Quality Gates that checked it (a gate without a saved result failed or didn't run: reported as `passed: null`, never as a pass); `model_card` writes `MODEL_CARD.md`.
 - Workers and the API server write UTF-8 (`utils/tracing.utf8_output`): a legacy Windows code page would otherwise turn a log line containing ✓ or "São Paulo" into a node crash.
 
 ### Monitoring (Evidently)
 
-- `nodes/drift.py` (extra `athena-backend[monitoring]`; Evidently is imported only when a node runs): `evidently_drift`, `prediction_drift`, `data_quality`. Each returns a report (numbers for Quality Gates), a per-column table and `HandlerResult.documents={"report.html": ...}`. The helpers `_athena_evidently_drift` / `_athena_prediction_drift` / `_athena_data_quality` are self-contained and copied into exports.
+- `nodes/drift.py` (extra `olympia-backend[monitoring]`; Evidently is imported only when a node runs): `evidently_drift`, `prediction_drift`, `data_quality`. Each returns a report (numbers for Quality Gates), a per-column table and `HandlerResult.documents={"report.html": ...}`. The helpers `_olympia_evidently_drift` / `_olympia_prediction_drift` / `_olympia_data_quality` are self-contained and copied into exports.
 - Per-column drift comes from Evidently's own tests (`include_tests=True`, status FAIL), never from comparing scores ourselves: p-value tests drift *below* their threshold, distances *above* it. Numeric-only tests (Wasserstein, K-S…) go in `num_method`, categorical ones in `cat_method`: Evidently refuses a numeric test on a categorical column.
 - `missing_share` is missing cells / all cells. Evidently's dataset "share" divides by rows (it can pass 1), so it isn't used.
-- **Documents:** `HandlerResult.documents` (name -> HTML) is cached with the result; `node_finish.documents` lists the names; `GET /api/runs/{run}/documents/{node}/{name}` serves one with `Content-Security-Policy: sandbox allow-scripts` (Evidently's charts run, in an opaque origin that can't call the API). The MLflow observer logs them as `athena/reports/<node>/<name>`. Results cached before the field existed lack it: read it with `getattr(result, "documents", None)`.
+- **Documents:** `HandlerResult.documents` (name -> HTML) is cached with the result; `node_finish.documents` lists the names; `GET /api/runs/{run}/documents/{node}/{name}` serves one with `Content-Security-Policy: sandbox allow-scripts` (Evidently's charts run, in an opaque origin that can't call the API). The MLflow observer logs them as `olympia/reports/<node>/<name>`. Results cached before the field existed lack it: read it with `getattr(result, "documents", None)`.
 - **Endpoints:** `service.py` keeps in-process counters and serves `/metrics` (Prometheus text format, no dependency); with `--log-requests FILE` it appends each predicted row (features after type coercion, before preprocessing; `prediction`; `timestamp`) as JSON Lines and rotates to `*.1.jsonl` at 50 MB. Logging never fails a prediction. `serving/endpoints.py` passes `--log-requests <bundle>/logs/requests.jsonl` only to services that support it (bundles made earlier don't); `GET /api/serving/endpoints/{slug}/metrics` proxies the metrics, and bundle listings carry `monitoring: {logs_requests, requests_logged, request_log}`.
-- `nodes/traffic.py`: `endpoint_requests` (`reusable=False`) reads a bundle's log by model name through `_athena_endpoint_requests` (rotated file first; a half-written last line is skipped).
+- `nodes/traffic.py`: `endpoint_requests` (`reusable=False`) reads a bundle's log by model name through `_olympia_endpoint_requests` (rotated file first; a half-written last line is skipped).
 
 ### Scheduling
 
 - `core/cron.py`: a dependency-free cron parser (`parse`, `next_after`, `next_times`, `describe`): five fields, ranges, steps, lists, names, macros; day-of-month and day-of-week OR'ed when both are set, as in cron. Times are naive local wall-clock times on purpose (cron semantics; no DST offset arithmetic).
 - `storage/schedules.py`: `<data_dir>/schedules.json` (atomic writes, a lock). A schedule = name, saved pipeline path, cron, enabled, `next_run`, and the last 50 `RunRecord`s (trigger, status, failing node, gates that skipped).
-- `scheduling/scheduler.py`: an asyncio loop started in the app lifespan when `settings.scheduler` (`ATHENA_SCHEDULER`), ticking every 15 s. `catch_up()` at startup moves past fire times to the future (no catch-up runs). `tick()` advances `next_run` *before* starting, so a late schedule runs once; a busy run slot leaves it due for a later tick. `start_run()` re-reads the file each time, runs it through `core/executor.execute` (the same worker path as the UI) and summarises the broker events into the history. Tests call `tick(now, broker)` directly.
+- `scheduling/scheduler.py`: an asyncio loop started in the app lifespan when `settings.scheduler` (`OLYMPIA_SCHEDULER`), ticking every 15 s. `catch_up()` at startup moves past fire times to the future (no catch-up runs). `tick()` advances `next_run` *before* starting, so a late schedule runs once; a busy run slot leaves it due for a later tick. `start_run()` re-reads the file each time, runs it through `core/executor.execute` (the same worker path as the UI) and summarises the broker events into the history. Tests call `tick(now, broker)` directly.
 - API `api/schedules.py`: `GET/PUT /api/schedules`, `DELETE /api/schedules/{name}`, `POST .../{name}/run`, `GET .../{name}/export?target=airflow|dagster`, `GET /api/schedules/preview?cron=`.
 - **Skipping:** `HandlerResult.halt` (a reason) makes the engine skip all descendants of that node without failing the run; `node_finish.halted` says so. Only the Quality Gate uses it (`on_fail="skip"`); its optional `dataset` input/output (port 4 / port 2) lets data be gated, not just models. In exported scripts a skip ends the script (`SystemExit(0)`).
-- `core/orchestrators.py` + `core/orchestrator_steps.py`: Airflow / Dagster zips with one task per node. `pipeline_to_steps` reuses `build_sections` / `_header`: each node's exported code becomes a function that loads its input variables from the run's artifact folder (pickle per variable, `ATHENA_ARTIFACTS`) and saves its outputs; `run_step(node, run_id)` returns False when a gate skipped (`SystemExit(0)`), which the DAG turns into `AirflowSkipException` and the Dagster op into a missing optional output (downstream skipped). The full script `pipeline_to_python` is still in the zip. Tests run the files against stub `airflow` / `dagster` modules that execute tasks in dependency order, and check the steps reproduce the script's outputs.
+- `core/orchestrators.py` + `core/orchestrator_steps.py`: Airflow / Dagster zips with one task per node. `pipeline_to_steps` reuses `build_sections` / `_header`: each node's exported code becomes a function that loads its input variables from the run's artifact folder (pickle per variable, `OLYMPIA_ARTIFACTS`) and saves its outputs; `run_step(node, run_id)` returns False when a gate skipped (`SystemExit(0)`), which the DAG turns into `AirflowSkipException` and the Dagster op into a missing optional output (downstream skipped). The full script `pipeline_to_python` is still in the zip. Tests run the files against stub `airflow` / `dagster` modules that execute tasks in dependency order, and check the steps reproduce the script's outputs.
 
 ### Execution runtimes (Ray, Kubernetes)
 
 - `runtime/adapters.py`: a node's `runtime` (`None`/`"python"`, `"ray"`, `"ray:<connection>"`) is checked before it runs (`check`, `RuntimeUnavailable` -> a clean node error) and dispatched by `run_node`. Caching, retries, timeouts, cancellation and events stay in the engine, so the runtime isn't part of the cache key: the computation is the same wherever it runs.
-- `runtime/ray_runtime.py` (extra `athena-backend[ray]`): the worker connects once per run (`ray.init`: a local cluster it starts, or the connection's address; for `ray://` it can ship Athena's package with `py_modules`, plus `pip` packages). The handler runs in `run_in_ray_task` with a capturing logger (lines replayed when it returns), resources as Ray options, and `joblib.parallel_backend("ray")`. A handler error comes back as `RemoteNodeError` with the remote traceback. Custom Code is refused before submitting when disabled (a remote cluster can't see the setting). When the supervisor kills a worker (Stop, timeout), the local cluster goes with it.
+- `runtime/ray_runtime.py` (extra `olympia-backend[ray]`): the worker connects once per run (`ray.init`: a local cluster it starts, or the connection's address; for `ray://` it can ship Olympia's package with `py_modules`, plus `pip` packages). The handler runs in `run_in_ray_task` with a capturing logger (lines replayed when it returns), resources as Ray options, and `joblib.parallel_backend("ray")`. A handler error comes back as `RemoteNodeError` with the remote traceback. Custom Code is refused before submitting when disabled (a remote cluster can't see the setting). When the supervisor kills a worker (Stop, timeout), the local cluster goes with it.
 - `connectors/ray_cluster.py`: the `ray` connector (category `compute`); `test` probes the cluster from a short-lived subprocess so the API server never joins a cluster. `GET /api/runtimes` lists what the inspector's *Runs on* offers.
 - Tests (`tests/test_runtimes.py`) start one local cluster per module and check Ray and local runs give identical results.
 - `runtime/remote.py`: what every remote runtime shares: `execute` (the handler with a `CapturingLogger`, returning `(result, lines, error)` instead of raising) and `finish` (in the worker: replay the lines, return or raise `RemoteNodeError` with the remote traceback).
-- `runtime/k8s_runtime.py` (extra `athena-backend[k8s]`): `k8s:<connection>` pickles the payload to the connection's artifact store (`ArtifactStore`: an fsspec URL, or a saved storage connection), creates a Job (`job_manifest`: `backoffLimit: 0` since Athena retries, `activeDeadlineSeconds` = node timeout, `ttlSecondsAfterFinished`, resources as requests/limits, `envFrom` the connection's Secret) whose pod runs `python -c BOOTSTRAP` (unpacks Athena's code zip, uploaded once per run, when `ship_athena`) and `runtime/k8s_entry.py`. The worker polls every 2 s, checks the pod each time (an image error never fails a Job by itself, so it fails fast and deletes it), deletes the Job on Stop (`ctx.cancelled()`), and on success reads the outcome and removes the Job and the node's artifacts.
-- `athena/runner/` (`athena-runner`, a `[project.scripts]` entry): a FastAPI server for another machine. Every request needs the bearer token (compared with `hmac.compare_digest`; the CLI generates one on loopback and refuses a non-loopback host without one you chose). `POST /jobs` takes the pickled payload; jobs run one per process (`python -m athena.runner.job <dir>`, at most `--max-jobs`, the rest queued) and append log lines to `log.jsonl` as they happen (`remote.execute(sink=...)`); `GET /jobs/{id}?since=N` returns new lines; `DELETE` forgets the job first (so the scheduler thread never reads files being deleted), kills its process tree, removes its folder.
+- `runtime/k8s_runtime.py` (extra `olympia-backend[k8s]`): `k8s:<connection>` pickles the payload to the connection's artifact store (`ArtifactStore`: an fsspec URL, or a saved storage connection), creates a Job (`job_manifest`: `backoffLimit: 0` since Olympia retries, `activeDeadlineSeconds` = node timeout, `ttlSecondsAfterFinished`, resources as requests/limits, `envFrom` the connection's Secret) whose pod runs `python -c BOOTSTRAP` (unpacks Olympia's code zip, uploaded once per run, when `ship_olympia`) and `runtime/k8s_entry.py`. The worker polls every 2 s, checks the pod each time (an image error never fails a Job by itself, so it fails fast and deletes it), deletes the Job on Stop (`ctx.cancelled()`), and on success reads the outcome and removes the Job and the node's artifacts.
+- `olympia/runner/` (`olympia-runner`, a `[project.scripts]` entry): a FastAPI server for another machine. Every request needs the bearer token (compared with `hmac.compare_digest`; the CLI generates one on loopback and refuses a non-loopback host without one you chose). `POST /jobs` takes the pickled payload; jobs run one per process (`python -m olympia.runner.job <dir>`, at most `--max-jobs`, the rest queued) and append log lines to `log.jsonl` as they happen (`remote.execute(sink=...)`); `GET /jobs/{id}?since=N` returns new lines; `DELETE` forgets the job first (so the scheduler thread never reads files being deleted), kills its process tree, removes its folder.
 - `runtime/runner_runtime.py`: `runner:<connection>` POSTs the payload, polls every second showing new lines live, deletes the job on Stop and when done, and passes `already_shown` to `remote.finish` so streamed lines aren't replayed. Tests start a real runner process (`tests/test_runtime_runner.py`).
 - `connectors/kubernetes.py`: the `kubernetes` connector (kubeconfig context or in-cluster; no secrets stored); `clients(cfg)` is the seam tests replace with a stand-in cluster that runs each pod's real command as a local process (`tests/test_runtime_k8s.py`).
 
@@ -380,30 +380,30 @@ Rules:
 
 - The worker pickles every node's result into the run's cache folder (`<data_dir>/cache/<run_id>/`) and records `node_id -> cache key` in `index.json`, whether or not `node.cache` is on (that flag only decides whether a cached result is *reused*). `core/artifacts.py: load_output()` reads them back in the API process; it deserialises results, never runs handlers.
 - `GET /api/runs/{run}/artifacts/{node}/{port}?format=csv|parquet`: tables as CSV/Parquet, reports as JSON, models/transformers as joblib. `GET /api/runs/{run}/profile/{node}/{port}?target=`: the profile. Both 404 with `ARTIFACT_NOT_FOUND` once the run's folder is gone.
-- `athena/profiling.py` is pure pandas/sklearn: column kinds, statistics and histograms, insights (`severity`, `code`, `column`, `message`) and mutual information with the target. It samples frames over 100,000 rows (20,000 for mutual information) and returns strictly JSON-safe values (no NaN/inf).
+- `olympia/profiling.py` is pure pandas/sklearn: column kinds, statistics and histograms, insights (`severity`, `code`, `column`, `message`) and mutual information with the target. It samples frames over 100,000 rows (20,000 for mutual information) and returns strictly JSON-safe values (no NaN/inf).
 
 ### Calibration and decision thresholds
 
 - `nodes/calibration.py`: Probability Calibration (`CalibratedClassifierCV`; `FrozenEstimator` on the validation set, else a clone over stratified k-fold on train), Calibration Curve, and Decision Threshold (wraps the fitted model in `FixedThresholdClassifier(FrozenEstimator(model))`, so probabilities are unchanged).
-- `_athena_tuning_scores` and `_athena_threshold` are self-contained functions that codegen copies verbatim into exports (`core/export_helpers.py`), so the search is identical in Athena and the script. Ties take the middle of the tied threshold range; precision is 0 where nothing is predicted positive.
+- `_olympia_tuning_scores` and `_olympia_threshold` are self-contained functions that codegen copies verbatim into exports (`core/export_helpers.py`), so the search is identical in Olympia and the script. Ties take the middle of the tied threshold range; precision is 0 where nothing is predicted positive.
 - Tuning never touches the test set. Without `X_val`/`y_val`, scores are out-of-fold predictions on the training set.
 
 ### statsmodels and PR-AUC
 
-- `nodes/stats.py` (extra `athena-backend[stats]`): `sm_ols` and `sm_logit`. `_StatsOLS` / `_StatsLogit` (on `_StatsBase(BaseEstimator)`) are real scikit-learn estimators, so `clone()`, Metrics, Calibration and Decision Threshold work with them. They're self-contained and copied verbatim into exports; `HELPER_DEPS` in `core/export_helpers.py` pulls in a helper's base class.
+- `nodes/stats.py` (extra `olympia-backend[stats]`): `sm_ols` and `sm_logit`. `_StatsOLS` / `_StatsLogit` (on `_StatsBase(BaseEstimator)`) are real scikit-learn estimators, so `clone()`, Metrics, Calibration and Decision Threshold work with them. They're self-contained and copied verbatim into exports; `HELPER_DEPS` in `core/export_helpers.py` pulls in a helper's base class.
 - PR-AUC is `average_precision_score` for the second class (binary) or the macro average over classes; the Metrics node and `pr_curve` (in `nodes/calibration.py`) agree.
 
 ### Forecasting and clustering
 
 - Categories `forecast` ("Time Series") and `cluster` ("Clustering") are built in (`core/registry.py`); the frontend has `--cat-forecast` / `--cat-cluster`.
-- `nodes/forecast_core.py` holds the forecasting logic as self-contained `_athena_*` functions (series parsing, season inference, the four methods, metrics, forecast table, backtest, chronological split). `nodes/forecast.py` adds config, logs and plots. Exports call the same functions, copied verbatim; `HELPER_DEPS` pulls in their dependencies transitively.
-- One series per table, regular frequency; `_athena_series` refuses duplicates, missing values and gaps with a fix. Text date columns may arrive as pandas' string dtype, not `object`: check both (`_athena_date_col`).
+- `nodes/forecast_core.py` holds the forecasting logic as self-contained `_olympia_*` functions (series parsing, season inference, the four methods, metrics, forecast table, backtest, chronological split). `nodes/forecast.py` adds config, logs and plots. Exports call the same functions, copied verbatim; `HELPER_DEPS` pulls in their dependencies transitively.
+- One series per table, regular frequency; `_olympia_series` refuses duplicates, missing values and gaps with a fix. Text date columns may arrive as pandas' string dtype, not `object`: check both (`_olympia_date_col`).
 - ETS uses statsmodels' `ETSModel` on a `pd.Series` (its intervals break on a bare ndarray in 0.15). `gbm_lags` models first differences recursively with `HistGradientBoostingRegressor(random_state=0)`; it has no intervals. Metrics omit keys that are undefined (MAPE with all-zero actuals, MASE with a flat train) instead of sending NaN.
 - `nodes/cluster.py`: K-Means/Hierarchical/DBSCAN add a `cluster` column (noise = -1); silhouette excludes noise and samples 5,000 rows with a fixed seed. Cluster colours follow the cluster id.
 
 ### AutoML
 
-`nodes/automl.py` (optional extra `athena-backend[automl]`, FLAML). The output model is FLAML's `AutoML` object (it keeps FLAML's preprocessing, so downstream nodes call it like any estimator). Task and metric are resolved explicitly before calling FLAML so scores can be reported as scores, not losses. FLAML's own MLflow logging is disabled (`mlflow_logging=False`); Athena's tracking observer owns the run. FLAML's logger doesn't propagate: attach handlers to `flaml.automl.logger` directly.
+`nodes/automl.py` (optional extra `olympia-backend[automl]`, FLAML). The output model is FLAML's `AutoML` object (it keeps FLAML's preprocessing, so downstream nodes call it like any estimator). Task and metric are resolved explicitly before calling FLAML so scores can be reported as scores, not losses. FLAML's own MLflow logging is disabled (`mlflow_logging=False`); Olympia's tracking observer owns the run. FLAML's logger doesn't propagate: attach handlers to `flaml.automl.logger` directly.
 
 ---
 
@@ -412,10 +412,10 @@ Rules:
 `core/codegen.py`. Three target formats:
 
 ### Python script
-Goal: a `.py` file that, when run with the same Python env, produces the same artifacts as Athena's executor. Structure:
+Goal: a `.py` file that, when run with the same Python env, produces the same artifacts as Olympia's executor. Structure:
 
 ```python
-# Generated by Athena
+# Generated by Olympia
 # Pipeline: <name or "untitled">
 # Generated at: <iso ts>
 
@@ -459,13 +459,13 @@ Pretty-print the `PipelineSpec` with `indent=2, sort_keys=False`.
 
 ## 9. Persistence
 
-`.athena` files = the `PipelineSpec` JSON, saved to a path the user provides (no magic location). `POST /api/pipelines/save` validates the path is writable, the parent dir exists, and writes atomically (write to `.tmp`, then `os.replace`).
+`.olympia` files = the `PipelineSpec` JSON, saved to a path the user provides (no magic location). `POST /api/pipelines/save` validates the path is writable, the parent dir exists, and writes atomically (write to `.tmp`, then `os.replace`).
 
-Autosave: `~/.athena/autosave/latest.athena` written every 10s when the in-memory pipeline differs from the last saved version. Keep the previous 5 autosaves rotated (`autosave-1.athena`, etc.) for recovery.
+Autosave: `~/.olympia/autosave/latest.olympia` written every 10s when the in-memory pipeline differs from the last saved version. Keep the previous 5 autosaves rotated (`autosave-1.olympia`, etc.) for recovery.
 
-`~/.athena/` layout:
+`~/.olympia/` layout:
 ```
-~/.athena/
+~/.olympia/
 ├── cache/<run_id>/        # ephemeral artifact cache, cleared on app shutdown
 ├── autosave/              # rotated autosaves
 ├── settings.json          # user prefs (theme override, cache size)
@@ -476,19 +476,21 @@ Autosave: `~/.athena/autosave/latest.athena` written every 10s when the in-memor
 
 ## 10. Configuration
 
-`config.py` — single Settings class (pydantic-settings). All env vars prefixed `ATHENA_`:
+`config.py` — single Settings class (pydantic-settings). All env vars prefixed `OLYMPIA_`:
 
 | Var | Default | Meaning |
 |---|---|---|
-| `ATHENA_HOST` | `127.0.0.1` | Bind address |
-| `ATHENA_PORT` | `8000` | |
-| `ATHENA_DATA_DIR` | `~/.athena` | Cache, autosave, settings root |
-| `ATHENA_NODE_TIMEOUT_S` | `300` | Per-node soft timeout |
-| `ATHENA_CACHE_MAX_GB` | `2` | Cache eviction trigger (LRU, after each run; the current run's entries are kept) |
-| `ATHENA_KEEP_CACHE` | `false` | Keep cached node results across restarts |
-| `ATHENA_LOG_LEVEL` | `INFO` | structlog level |
-| `ATHENA_ALLOW_CUSTOM_CODE` | `true` | Disables `custom_code` if false |
-| `ATHENA_SCHEDULER` | `true` | Runs schedules while the server runs; false keeps them idle |
+| `OLYMPIA_HOST` | `127.0.0.1` | Bind address |
+| `OLYMPIA_PORT` | `8000` | |
+| `OLYMPIA_DATA_DIR` | `~/.olympia` | Cache, autosave, settings root |
+| `OLYMPIA_NODE_TIMEOUT_S` | `300` | Per-node soft timeout |
+| `OLYMPIA_CACHE_MAX_GB` | `2` | Cache eviction trigger (LRU, after each run; the current run's entries are kept) |
+| `OLYMPIA_KEEP_CACHE` | `false` | Keep cached node results across restarts |
+| `OLYMPIA_LOG_LEVEL` | `INFO` | structlog level |
+| `OLYMPIA_ALLOW_CUSTOM_CODE` | `true` | Disables `custom_code` if false |
+| `OLYMPIA_SCHEDULER` | `true` | Runs schedules while the server runs; false keeps them idle |
+
+**Formerly Athena.** `config.py` copies `ATHENA_*` variables to `OLYMPIA_*` where unset and keeps using `~/.athena` while no `~/.olympia` exists; `connectors/secrets.py` reads the keychain service "athena" as a fallback; the library lists `.athena` files; `plugins.py` also loads the `athena.nodes` / `athena.connectors` entry-point groups; bundles' `needs_athena` is read as `needs_olympia`; and `olympia/_legacy.py` (installed from `olympia/__init__.py`, first on `sys.meta_path`) makes `athena.*` imports the very same `olympia.*` modules so old pickles load. `tests/test_legacy_names.py` covers each.
 
 No environment variable should ever change the **on-the-wire schema**. Configuration affects behavior, not contracts.
 
@@ -530,7 +532,7 @@ backend/tests/
 └── fixtures/
     ├── data/iris.csv
     ├── data/wine.csv
-    └── pipelines/             # sample .athena files for tests
+    └── pipelines/             # sample .olympia files for tests
 ```
 
 Run with `uv run pytest -q`. Coverage target: 80% on `core/`, 60% overall (handlers don't all need exhaustive tests, but the executor and codegen do).
@@ -542,16 +544,16 @@ Run with `uv run pytest -q`. Coverage target: 80% on `core/`, 60% overall (handl
 - DataFrame previews: cap at 50 rows × 50 cols. Use `df.head(50).iloc[:, :50]`.
 - Plot images: render at 600×400 dpi=80, JPEG isn't allowed (lossy), PNG only. Most plots stay under 50KB.
 - Memory: assume single-node datasets fit in RAM. If a `csv_loader` reads >1GB, log a warning and proceed.
-- The cache is best-effort. On low disk, evict LRU entries until under `ATHENA_CACHE_MAX_GB`.
+- The cache is best-effort. On low disk, evict LRU entries until under `OLYMPIA_CACHE_MAX_GB`.
 
 ---
 
 ## 14. Security posture
 
 This is a **local** app. We trust the user. But:
-- Bind to `127.0.0.1` by default. Document loudly that changing `ATHENA_HOST` to `0.0.0.0` exposes the user's filesystem to anyone on the network.
+- Bind to `127.0.0.1` by default. Document loudly that changing `OLYMPIA_HOST` to `0.0.0.0` exposes the user's filesystem to anyone on the network.
 - `csv_loader` and friends accept arbitrary filesystem paths — that's intentional. No path sandboxing.
-- `custom_code` runs `exec()` — gated behind `ATHENA_ALLOW_CUSTOM_CODE` and shown with a warning in the UI.
+- `custom_code` runs `exec()` — gated behind `OLYMPIA_ALLOW_CUSTOM_CODE` and shown with a warning in the UI.
 - CORS allowlist: `http://localhost:5173`, `http://127.0.0.1:5173`. Nothing else.
 - No auth. If a future "share" feature is requested, that's a new product — not a config flag.
 

@@ -64,7 +64,7 @@ export function SaveModal() {
                 autoFocus
               />
               <div style={{ marginTop: 6, fontSize: 11, color: 'var(--text-muted)' }}>
-                Saves to <code style={{ fontFamily: 'var(--mono)' }}>~/.athena/pipelines/{name || 'name'}.athena</code>
+                Saves to <code style={{ fontFamily: 'var(--mono)' }}>~/.olympia/pipelines/{name || 'name'}.olympia</code>
               </div>
             </div>
           ) : (
@@ -77,7 +77,7 @@ export function SaveModal() {
                 value={customPath}
                 onChange={e => setCustomPath(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') onSave() }}
-                placeholder="C:\Users\...\pipeline.athena"
+                placeholder="C:\Users\...\pipeline.olympia"
                 autoFocus
               />
               <div style={{ marginTop: 6, fontSize: 11, color: 'var(--text-muted)' }}>

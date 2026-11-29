@@ -20,7 +20,7 @@ import { Group, Network } from 'lucide-react'
 function toRfNode(n: PipelineNode): Node {
   return {
     id: n.id,
-    type: isSubflow(n.type) ? 'athena_subflow' : 'athena_node',
+    type: isSubflow(n.type) ? 'olympia_subflow' : 'olympia_node',
     position: n.position,
     data: { nodeType: n.type, config: n.config },
   }
@@ -202,14 +202,14 @@ export function GraphCanvas() {
 
   const onDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault()
-    const saved = e.dataTransfer.getData('application/athena-subflow')
+    const saved = e.dataTransfer.getData('application/olympia-subflow')
     if (saved) {  // a subflow from the library: fresh inner ids, so ungrouping it never collides
       const pos = screenToFlowPosition({ x: e.clientX, y: e.clientY }, { snapToGrid: false })
       const config = withFreshIds(JSON.parse(saved) as SubflowConfig, nextNodeId)
       addNode('subflow', { x: Math.round(pos.x / 20) * 20, y: Math.round(pos.y / 20) * 20 }, config as unknown as Record<string, unknown>)
       return
     }
-    const type = e.dataTransfer.getData('application/athena-node')
+    const type = e.dataTransfer.getData('application/olympia-node')
     if (!type) return
     // screenToFlowPosition converts absolute client coords → flow coords,
     // accounting for the current zoom level and pan offset.

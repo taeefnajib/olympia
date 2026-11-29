@@ -7,12 +7,12 @@ import pytest
 import structlog
 from fastapi.testclient import TestClient
 
-from athena.connectors import secrets
-from athena.core.codegen import pipeline_to_python
-from athena.core.handler import ExecutionContext
-from athena.main import app
-from athena.nodes.files import CloudFileLoader, DuckDbSql, ParquetLoader
-from athena.schemas.pipeline import PipelineSpec
+from olympia.connectors import secrets
+from olympia.core.codegen import pipeline_to_python
+from olympia.core.handler import ExecutionContext
+from olympia.main import app
+from olympia.nodes.files import CloudFileLoader, DuckDbSql, ParquetLoader
+from olympia.schemas.pipeline import PipelineSpec
 
 client = TestClient(app)
 
@@ -98,7 +98,7 @@ def test_storage_test_and_browse(lake: Path):
 @pytest.mark.skipif(importlib.util.find_spec("s3fs") is not None, reason="s3fs is installed")
 def test_missing_cloud_driver_says_how_to_install():
     r = client.post("/api/connections/test", json={"type": "storage", "config": {"protocol": "s3", "bucket": "b"}}).json()
-    assert not r["ok"] and "athena-backend[s3]" in r["message"]
+    assert not r["ok"] and "olympia-backend[s3]" in r["message"]
 
 
 @pytest.mark.parametrize(("path", "rows", "cols"), [

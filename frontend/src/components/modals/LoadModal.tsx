@@ -44,7 +44,7 @@ export function LoadModal() {
       const res = await api.loadPipeline(target)
       applySpec(res.spec)
     } catch {
-      showToast('Load failed — check the path exists and is a valid .athena file', 'error')
+      showToast('Load failed — check the path exists and is a valid .olympia file', 'error')
     } finally {
       setLoading(false)
     }
@@ -59,7 +59,7 @@ export function LoadModal() {
       if (!spec.nodes || !spec.edges) throw new Error('Missing nodes or edges')
       applySpec(spec)
     } catch {
-      showToast('Invalid .athena file — could not parse pipeline', 'error')
+      showToast('Invalid .olympia file — could not parse pipeline', 'error')
     }
     e.target.value = ''
   }
@@ -128,7 +128,7 @@ export function LoadModal() {
             <input
               ref={fileRef}
               type="file"
-              accept=".athena,application/json"
+              accept=".olympia,application/json"
               style={{ display: 'none' }}
               onChange={onFileChange}
             />
@@ -140,7 +140,7 @@ export function LoadModal() {
                 color: 'var(--text-dim)', cursor: 'pointer', fontSize: 12, fontWeight: 500,
               }}
             >
-              Choose .athena file…
+              Choose .olympia file…
             </button>
           </div>
 
@@ -155,7 +155,7 @@ export function LoadModal() {
                 value={path}
                 onChange={e => setPath(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') onLoadFromPath() }}
-                placeholder="C:\Users\...\pipeline.athena"
+                placeholder="C:\Users\...\pipeline.olympia"
               />
               <button
                 onClick={() => onLoadFromPath()}

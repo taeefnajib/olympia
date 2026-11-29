@@ -1,4 +1,4 @@
-// Connectors (what Athena can talk to) and saved connections. Secrets are write-only from the
+// Connectors (what Olympia can talk to) and saved connections. Secrets are write-only from the
 // browser's point of view: the backend stores them in the OS keychain and never sends them back.
 import type { ConfigField } from '../registry/nodeRegistry'
 

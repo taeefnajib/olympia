@@ -1,5 +1,5 @@
 import pytest
-from athena.core.dag import topo_sort, has_cycle, is_descendant_of
+from olympia.core.dag import topo_sort, has_cycle, is_descendant_of
 
 
 def test_topo_sort_chain():

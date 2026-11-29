@@ -9,11 +9,11 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-import athena.core.executor as exe
-from athena.core.events import EventBroker
-from athena.main import app
-from athena.profiling import column_kind, profile_frame
-from athena.schemas.pipeline import PipelineSpec
+import olympia.core.executor as exe
+from olympia.core.events import EventBroker
+from olympia.main import app
+from olympia.profiling import column_kind, profile_frame
+from olympia.schemas.pipeline import PipelineSpec
 
 client = TestClient(app)
 DATA_CSV = str(Path(__file__).parents[1] / "data.csv")
@@ -145,4 +145,4 @@ def test_artifact_errors_are_clear():
     bad = client.get("/api/runs/..%2F..%2Fetc/artifacts/n1/0")
     assert bad.status_code in (404, 400)
     gone = client.get("/api/runs/0b1c2d3e-4f50-4a6b-8c7d-000000000000/artifacts/n1/0")
-    assert gone.status_code == 404 and "kept until Athena restarts" in gone.json()["detail"]["detail"]
+    assert gone.status_code == 404 and "kept until Olympia restarts" in gone.json()["detail"]["detail"]

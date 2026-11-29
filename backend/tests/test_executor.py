@@ -1,9 +1,9 @@
 import asyncio
 import pytest
 from pathlib import Path
-from athena.core.executor import execute, cancel_run, is_cancelled, _active_run_id, _cancelled_runs
-from athena.core.events import EventBroker
-from athena.schemas.pipeline import PipelineSpec
+from olympia.core.executor import execute, cancel_run, is_cancelled, _active_run_id, _cancelled_runs
+from olympia.core.events import EventBroker
+from olympia.schemas.pipeline import PipelineSpec
 
 
 def _simple_spec(csv_path: str) -> PipelineSpec:
@@ -24,7 +24,7 @@ IRIS_CSV = str(Path(__file__).parent / "fixtures" / "data" / "iris.csv")
 
 @pytest.fixture(autouse=True)
 def clean_executor_state():
-    import athena.core.executor as exe
+    import olympia.core.executor as exe
     exe._active_run_id = None
     exe._cancelled_runs.clear()
     yield
@@ -107,7 +107,7 @@ async def test_unknown_node_type_errors(tmp_path: Path):
 
 @pytest.mark.asyncio
 async def test_cancellation(tmp_path: Path):
-    import athena.core.executor as exe
+    import olympia.core.executor as exe
     broker = EventBroker()
     spec = _simple_spec(IRIS_CSV)
 

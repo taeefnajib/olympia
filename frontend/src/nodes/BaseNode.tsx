@@ -4,7 +4,7 @@ import { NODE_REGISTRY, CATEGORY_META } from '../registry/nodeRegistry'
 import { useExecutionStore } from '../store/executionStore'
 import { useUiStore } from '../store/uiStore'
 
-export interface AthenaNodeData extends Record<string, unknown> {
+export interface OlympiaNodeData extends Record<string, unknown> {
   nodeType: string
   config: Record<string, unknown>
 }

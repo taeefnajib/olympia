@@ -4,11 +4,11 @@
 
 ## 1. Mandate
 
-Build the visual layer of Athena: a fullscreen, infinite-canvas pipeline editor with a node library, inspector panel, and live execution feedback. The frontend is a **dumb client** — all ML logic lives in the backend. The frontend's jobs are:
+Build the visual layer of Olympia: a fullscreen, infinite-canvas pipeline editor with a node library, inspector panel, and live execution feedback. The frontend is a **dumb client** — all ML logic lives in the backend. The frontend's jobs are:
 
 1. Let users build a valid `PipelineSpec` (root §4.1) by direct manipulation.
 2. Send it to the backend and render the WS event stream as live node states.
-3. Save / load `.athena` files via the backend.
+3. Save / load `.olympia` files via the backend.
 4. Render artifact previews returned by the backend.
 
 That's it. The frontend never executes ML code, never owns "ground truth" about a pipeline's results, and never silently transforms data.
@@ -107,7 +107,7 @@ Per-run state. Cleared at the start of every run. Shape:
 
 ## 5. The node registry
 
-Node specs come from the backend node SDK. `registry/nodeRegistry.ts` holds only the types (`NodeSpec`, `ConfigField`, …), the loaded `NODE_REGISTRY` / `CATEGORY_META`, and presentation helpers. `main.tsx` calls `loadNodeRegistry()` (`GET /api/nodes`) before the app renders and shows a "Couldn't reach the Athena backend" screen with Retry if it fails.
+Node specs come from the backend node SDK. `registry/nodeRegistry.ts` holds only the types (`NodeSpec`, `ConfigField`, …), the loaded `NODE_REGISTRY` / `CATEGORY_META`, and presentation helpers. `main.tsx` calls `loadNodeRegistry()` (`GET /api/nodes`) before the app renders and shows a "Couldn't reach the Olympia backend" screen with Retry if it fails.
 
 - **Never hand-add node entries in the frontend.** Add or change a node with `@node` in the backend; the library and inspector forms follow automatically.
 - `PortType` and `NodeCategory` are open strings, because plugins can add new ones. Built-in categories use the `--cat-<id>` CSS variables; others get a stable colour from `categoryColor()`.
@@ -134,7 +134,7 @@ Layout (left → right): logo · Run · Stop · | · Undo · Redo · | · Save �
 ### LeftSidebar (Node Library)
 - Search input at the top, debounced 150ms, matches against `label` and `description`.
 - Categories collapsible, all expanded by default. Persist collapsed state per session (sessionStorage, not localStorage).
-- Each row is `draggable={true}`. On `dragstart`, set `dataTransfer.setData('application/athena-node', nodeType)`.
+- Each row is `draggable={true}`. On `dragstart`, set `dataTransfer.setData('application/olympia-node', nodeType)`.
 - Color-code the leftmost 3px of each row by `category` (CSS var).
 - Show node icon + label + a tiny truncated description on hover.
 
@@ -142,7 +142,7 @@ Layout (left → right): logo · Run · Stop · | · Undo · Redo · | · Save �
 - Use React Flow's `<Background variant="dots">` with `gap={20} size={1.5}`.
 - `<Controls>` and `<MiniMap>` enabled. MiniMap colored by node category.
 - `snapToGrid={true}`, `snapGrid={[20, 20]}`.
-- Drop handler reads `application/athena-node`, projects screen coords to flow coords, calls `pipelineStore.addNode`.
+- Drop handler reads `application/olympia-node`, projects screen coords to flow coords, calls `pipelineStore.addNode`.
 - Custom edge: bezier with a soft glow when selected. Animate dashes only on edges whose source node is currently `running` (use Framer Motion or a CSS keyframe).
 - Click empty canvas → deselect. Click node → set `selectedId`. Click edge → set `selectedEdgeId`. Selecting either opens the right sidebar in the appropriate mode (node inspector vs edge details).
 - `onConnect` calls `validation.isValidConnection(source, target, sourcePort, targetPort)` and rejects with a toast if mismatched.

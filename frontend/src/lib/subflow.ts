@@ -1,4 +1,4 @@
-// Subflows: group nodes into one reusable node (backend: athena/core/subflows.py expands them before running).
+// Subflows: group nodes into one reusable node (backend: olympia/core/subflows.py expands them before running).
 // Pure functions over the pipeline's nodes and edges, so they're easy to test and to undo.
 import type { PipelineEdge, PipelineNode } from '../store/pipelineStore'
 import type { NodeSpec } from '../types/pipeline'

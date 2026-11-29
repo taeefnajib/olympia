@@ -2,10 +2,10 @@ import pytest
 import pandas as pd
 import numpy as np
 from pathlib import Path
-from athena.nodes.model import RfHandler, LinRegHandler, LogRegHandler
-from athena.nodes.eval import MetricsHandler, ConfMatrixHandler, ResidualHandler
-from athena.nodes.split import TrainTestHandler
-from athena.core.handler import ExecutionContext
+from olympia.nodes.model import RfHandler, LinRegHandler, LogRegHandler
+from olympia.nodes.eval import MetricsHandler, ConfMatrixHandler, ResidualHandler
+from olympia.nodes.split import TrainTestHandler
+from olympia.core.handler import ExecutionContext
 import structlog
 
 

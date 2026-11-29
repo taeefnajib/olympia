@@ -1,32 +1,32 @@
-# Writing Athena plugins
+# Writing Olympia plugins
 
-A plugin is an ordinary Python package that adds **nodes** (things you drag onto the canvas) and/or **connectors** (systems Athena can talk to). Install it into the same environment as Athena, restart, and its nodes appear in the library. You never edit Athena's code or the frontend.
+A plugin is an ordinary Python package that adds **nodes** (things you drag onto the canvas) and/or **connectors** (systems Olympia can talk to). Install it into the same environment as Olympia, restart, and its nodes appear in the library. You never edit Olympia's code or the frontend.
 
 ## 1. Declare entry points
 
 ```toml
 # pyproject.toml of your package
 [project]
-name = "athena-plugin-example"
-dependencies = ["athena-backend"]
+name = "olympia-plugin-example"
+dependencies = ["olympia-backend"]
 
-[project.entry-points."athena.nodes"]
-example = "athena_plugin_example.nodes"           # importing this module registers your @node classes
+[project.entry-points."olympia.nodes"]
+example = "olympia_plugin_example.nodes"           # importing this module registers your @node classes
 
-[project.entry-points."athena.connectors"]
-example = "athena_plugin_example.connectors"      # importing this module registers your @connector classes
+[project.entry-points."olympia.connectors"]
+example = "olympia_plugin_example.connectors"      # importing this module registers your @connector classes
 ```
 
-`GET /api/plugins` lists every plugin Athena found, what it registered, and the error if it failed to import. A broken plugin is skipped; it never stops Athena.
+`GET /api/plugins` lists every plugin Olympia found, what it registered, and the error if it failed to import. A broken plugin is skipped; it never stops Olympia.
 
 ## 2. A node
 
 ```python
 from pydantic import BaseModel
 from typing import Literal
-from athena.core.handler import ExecutionContext, HandlerResult
-from athena.core.registry import register_category
-from athena.sdk import Port, node, ui
+from olympia.core.handler import ExecutionContext, HandlerResult
+from olympia.core.registry import register_category
+from olympia.sdk import Port, node, ui
 
 register_category("community", "Community")          # only if you need a new library section
 
@@ -68,7 +68,7 @@ Rules (checked by `tests/test_node_specs.py` for built-ins; run the same checks 
 
 ```python
 from pydantic import BaseModel, SecretStr
-from athena.sdk import ConnectorBase, Resource, TestResult, connector, ui
+from olympia.sdk import ConnectorBase, Resource, TestResult, connector, ui
 
 @connector(
     "my_api", label="My API", category="api",
@@ -86,8 +86,8 @@ class MyApi(ConnectorBase):
     def read(self, cfg, query, limit=None): ...        # returns a pandas DataFrame
 ```
 
-Users create connections in the **Connections** dialog. A node takes a connection with `ui("Connection", widget="connection", connector="my_api")` (or a comma-separated list of connector types, e.g. `connector="my_api,other_api"`) and resolves it in the worker with `athena.connectors.store.resolve_connection(name)`, which returns `(connector, config with secrets)`. A sibling field with `ui("Table", widget="resource", connection_field="connection")` becomes a dropdown of what the chosen connection's `list()` returns.
+Users create connections in the **Connections** dialog. A node takes a connection with `ui("Connection", widget="connection", connector="my_api")` (or a comma-separated list of connector types, e.g. `connector="my_api,other_api"`) and resolves it in the worker with `olympia.connectors.store.resolve_connection(name)`, which returns `(connector, config with secrets)`. A sibling field with `ui("Table", widget="resource", connection_field="connection")` becomes a dropdown of what the chosen connection's `list()` returns.
 
-- Secret fields are write-only: the UI never receives them back, and they never appear in `.athena` files or exported code. Exported code should read credentials from environment variables (see the SQL Query node).
+- Secret fields are write-only: the UI never receives them back, and they never appear in `.olympia` files or exported code. Exported code should read credentials from environment variables (see the SQL Query node).
 - Connector categories: `database`, `warehouse`, `storage`, `api`, `tracking`, `model_provider`, `vector_store`.
 - **Licenses:** set `library` and `license` honestly, including the license of the library or service you wrap. Paid services are fine as long as users bring their own credentials.

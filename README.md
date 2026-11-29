@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-light.png">
-    <img alt="Athena" src="docs/assets/logo-light.png" width="420">
+    <img alt="Olympia" src="docs/assets/logo-light.png" width="420">
   </picture>
 </p>
 
@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img alt="Loading a template, running it, and inspecting the results in Athena" src="docs/assets/demo.gif" width="100%">
+  <img alt="Loading a template, running it, and inspecting the results in Olympia" src="docs/assets/demo.gif" width="100%">
 </p>
 
 ---
@@ -38,7 +38,7 @@
 
 - **Visual pipelines that really run.** Drag nodes from a library of 100+ (loaders, cleaning, feature engineering, models, evaluation, explainability, forecasting, clustering), connect typed ports and click **Run**. Every node runs real Python in a worker process, and its status reflects what actually happened.
 - **Inspect everything.** Data previews and full profiles of any table, metrics, plots, logs, and the exact Python each node becomes.
-- **Export clean code.** A standalone Python script or Jupyter notebook that follows your graph, tested to produce the same results as Athena. Also exports Airflow DAGs and Dagster jobs.
+- **Export clean code.** A standalone Python script or Jupyter notebook that follows your graph, tested to produce the same results as Olympia. Also exports Airflow DAGs and Dagster jobs.
 - **Connect to your data.** Databases (PostgreSQL, MySQL, SQL Server, SQLite, DuckDB), files, cloud storage, SaaS apps and REST APIs, with credentials kept in your OS keychain.
 - **AutoML and tuning.** FLAML AutoML search, Optuna tuning, LightGBM / CatBoost / XGBoost, calibration and decision thresholds.
 - **Track and register.** Optional MLflow experiment tracking and model registry, local or remote.
@@ -99,8 +99,8 @@ Restart your terminal after installing so `uv` is on your `PATH`.
 ### 1. Clone the repository
 
 ```bash
-git clone <repo-url> athena
-cd athena
+git clone <repo-url> olympia
+cd olympia
 ```
 
 ### 2. Install root dev tools
@@ -152,7 +152,7 @@ Open **`http://localhost:5173`** in your browser.
 **Backend only:**
 ```bash
 cd backend
-uv run uvicorn athena.main:app --reload --port 8001
+uv run uvicorn olympia.main:app --reload --port 8001
 ```
 
 **Frontend only:**
@@ -172,15 +172,15 @@ npm run dev
 3. **Run** — click **Run** (or press `Ctrl/⌘ + Enter`). Nodes light up green as they execute.
 4. **Inspect results** — click a completed node and switch to the **Preview**, **Logs**, or **Metrics** tabs. In **Preview**, **Profile** opens a full profile of any table output, and **↓** downloads any output (tables as CSV, models as joblib files).
    The **Code** tab shows the Python that node becomes in the export (with **Full script** for everything); Custom Code and SQL fields are code editors with syntax highlighting. **Tidy layout** (the last button in the canvas controls) arranges the nodes left to right; Ctrl+Z undoes it.
-5. **Export code** — click **Export Code** in the top bar to download a standalone Python script, a Jupyter notebook (one cell per node), the pipeline JSON, or an Airflow DAG / Dagster job. The code needs only the libraries it imports, follows your graph exactly, and is tested to produce the same results as running the pipeline in Athena. Plots are saved as PNG files next to the script.
-6. **Save / Load** — click **Save** (or `Ctrl/⌘ + S`) and enter a file path; **Load** opens a saved `.athena` file or one from your library.
+5. **Export code** — click **Export Code** in the top bar to download a standalone Python script, a Jupyter notebook (one cell per node), the pipeline JSON, or an Airflow DAG / Dagster job. The code needs only the libraries it imports, follows your graph exactly, and is tested to produce the same results as running the pipeline in Olympia. Plots are saved as PNG files next to the script.
+6. **Save / Load** — click **Save** (or `Ctrl/⌘ + S`) and enter a file path; **Load** opens a saved `.olympia` file or one from your library.
 
 ### Connections (databases)
 
 Click **Connections** in the top bar to save a database connection (PostgreSQL, MySQL/MariaDB, SQLite, DuckDB, SQL Server, or any SQLAlchemy URL), then use the **SQL Query** node to pull data from it.
 
 - **Test connection** checks the settings before you save.
-- Passwords are stored in your OS keychain (Windows Credential Manager, macOS Keychain, Secret Service), never in `.athena` files or exported code. You can also enter `env://VAR_NAME` to read a secret from an environment variable.
+- Passwords are stored in your OS keychain (Windows Credential Manager, macOS Keychain, Secret Service), never in `.olympia` files or exported code. You can also enter `env://VAR_NAME` to read a secret from an environment variable.
 - Pipelines refer to connections by name, so you can share a pipeline without sharing credentials.
 - SQLite works out of the box. Other databases need their driver: `uv pip install -e ".[postgres]"` (or `mysql`, `duckdb`, `mssql`) in `backend/`.
 
@@ -207,7 +207,7 @@ Pull JSON from any REST API with the **API Fetch** node (`uv sync --extra api`, 
 - In the node, set the endpoint path, query parameters (JSON), and where the records are in the response (e.g. `data.items`, or leave it empty to detect).
 - Pagination: *auto* (dlt detects it; check the Logs tab), *page number*, *offset*, *cursor*, *next URL* in the body, or a *Link header*. *Max pages* caps the number of requests (10 by default).
 - Nested objects become columns like `address__city`; nested lists are left out and listed in the Logs tab, or keep everything as JSON with *Nested data → json*.
-- dlt's anonymous telemetry is switched off, in Athena and in exported scripts.
+- dlt's anonymous telemetry is switched off, in Olympia and in exported scripts.
 
 ### Subflows: reusable groups of nodes
 
@@ -217,20 +217,20 @@ Click a subflow to see the nodes inside with their status and previews, rename i
 
 ### Serving: deploy a model
 
-After a run, select a model node (or Pipeline Wrapper, Calibration, Decision Threshold…), open **Preview** and press **Deploy**. Athena packages the trained model as a standalone prediction service in `~/.athena/models/<name>/`:
+After a run, select a model node (or Pipeline Wrapper, Calibration, Decision Threshold…), open **Preview** and press **Deploy**. Olympia packages the trained model as a standalone prediction service in `~/.olympia/models/<name>/`:
 
-- `service.py` (FastAPI: `POST /predict`, `GET /schema`, `GET /health`, interactive docs at `/docs`), `model.joblib`, `schema.json` (the features, their kinds and an example request built from medians, never a real row), pinned `requirements.txt`, a `Dockerfile`, a BentoML service with `bentofile.yaml`, and a README. It runs without Athena.
-- **Serving** (top bar) lists your packaged models. **Start endpoint** runs one locally (its own process, reachable only from this machine, stopped when Athena stops); the test console sends a request and shows the answer. **Download .zip** to run it elsewhere: `python service.py`, `docker build`, or `bentoml serve`.
+- `service.py` (FastAPI: `POST /predict`, `GET /schema`, `GET /health`, interactive docs at `/docs`), `model.joblib`, `schema.json` (the features, their kinds and an example request built from medians, never a real row), pinned `requirements.txt`, a `Dockerfile`, a BentoML service with `bentofile.yaml`, and a README. It runs without Olympia.
+- **Serving** (top bar) lists your packaged models. **Start endpoint** runs one locally (its own process, reachable only from this machine, stopped when Olympia stops); the test console sends a request and shows the answer. **Download .zip** to run it elsewhere: `python service.py`, `docker build`, or `bentoml serve`.
 - **Build** turns a packaged model into a Docker image (`docker build`) or a Bento (`bentoml build`) with your own Docker / BentoML, in the background: the Serving window follows the build log and, when it's done, shows the command to run it (`docker run --rm -p 8000:8000 <name>:latest`). The first build downloads the base image and the pinned packages.
 - **Kubernetes (KServe):** to serve the model on a cluster with KServe, give the image a registry name in **Build** (e.g. `ghcr.io/you/churn-model:1`), build it, and **Push image** (after `docker login`). Then pick a **Kubernetes cluster** connection and **Deploy to KServe**.
-  - Athena creates or replaces the InferenceService, follows it until it's Ready and shows its URL; **Delete from KServe** removes it.
+  - Olympia creates or replaces the InferenceService, follows it until it's Ready and shows its URL; **Delete from KServe** removes it.
   - Replicas can scale to zero when idle.
   - The service answers KServe's V1 protocol (`POST /v1/models/<name>:predict` with `{"instances": [...]}`) as well as `/predict`.
   - **Download manifest** gives the same InferenceService as YAML to `kubectl apply` yourself.
 
-- **Batch predictions:** the **Batch Predict** node scores a whole table with a packaged model (its preprocessing included) and adds `prediction` and `proba_<class>` columns; follow it with CSV Export and schedule the pipeline for recurring scoring. Outside Athena, the bundle does the same: `python service.py --predict-file new.csv --output predictions.csv` (CSV or Parquet).
+- **Batch predictions:** the **Batch Predict** node scores a whole table with a packaged model (its preprocessing included) and adds `prediction` and `proba_<class>` columns; follow it with CSV Export and schedule the pipeline for recurring scoring. Outside Olympia, the bundle does the same: `python service.py --predict-file new.csv --output predictions.csv` (CSV or Parquet).
 
-**It takes raw rows.** The service replays the pipeline's fitted preprocessing before predicting: Missing Value Imputer, Scaler, One-Hot / Label Encoder, Type Converter, Column Renamer / Selector, Feature Generator, Date Feature Extractor, Text Vectorizer, PCA, String Splitter, Feature Importance Selection and Outlier Detector in clip or flag mode, each with exactly what it learned in training. A **Data Merge** that enriches the data from another table (inner or left join, one row per key on the right) is replayed as a lookup: the service joins each request with that table as it was in training, which is saved in the bundle, so check it's something you're happy to ship. Steps that only shape the training data (removing duplicates or outliers, sampling, SMOTE and other balancing) are skipped. Before packaging, Athena replays the chain on the training rows and checks that it reproduces the model's training features exactly; if it doesn't, or a step can't be replayed (Custom Code, Data Validator, an outer join…), the Serving window names the steps requests must already reflect.
+**It takes raw rows.** The service replays the pipeline's fitted preprocessing before predicting: Missing Value Imputer, Scaler, One-Hot / Label Encoder, Type Converter, Column Renamer / Selector, Feature Generator, Date Feature Extractor, Text Vectorizer, PCA, String Splitter, Feature Importance Selection and Outlier Detector in clip or flag mode, each with exactly what it learned in training. A **Data Merge** that enriches the data from another table (inner or left join, one row per key on the right) is replayed as a lookup: the service joins each request with that table as it was in training, which is saved in the bundle, so check it's something you're happy to ship. Steps that only shape the training data (removing duplicates or outliers, sampling, SMOTE and other balancing) are skipped. Before packaging, Olympia replays the chain on the training rows and checks that it reproduces the model's training features exactly; if it doesn't, or a step can't be replayed (Custom Code, Data Validator, an outer join…), the Serving window names the steps requests must already reflect.
 
 ### Quality gates, fairness and model cards
 
@@ -254,14 +254,14 @@ Install the extra once: `uv sync --extra monitoring` (Evidently).
 - **Data Drift Report** compares a *current* table with a *reference* one (usually the training data), column by column, with [Evidently](https://www.evidentlyai.com/): K-S or chi-square by default, or the test you choose (Wasserstein, PSI, Jensen-Shannon…) and its threshold. The report says how many columns drifted (`drifted_columns`, `share_drifted`, `dataset_drift`), and the inspector's **Open report** shows Evidently's full interactive report.
 - **Prediction Drift** runs the model on both tables and compares its predictions (and, for a binary classifier, its probabilities): `prediction_drift`, `probability_drift`.
 - **Data Quality Report** summarises a table (missing values, duplicated rows, constant or empty columns, per-column statistics), side by side with a reference when one is connected.
-- **Gate on them** like any metric: `drifted_columns == 0`, `prediction_drift == 0`, `missing_share <= 0.05` in a Quality Gate. With MLflow tracking on, the HTML reports are logged with the run (`athena/reports/<node>/`).
-- **Live traffic:** local endpoints log every predicted row (its raw features, the prediction and a timestamp) to `logs/requests.jsonl` in their bundle and expose **Prometheus metrics** at `/metrics` (requests by status, latency histogram, rows, predictions by class). The **Endpoint Requests** node reads that log as a table: connect it as the *current* input of Data Drift Report or Prediction Drift, with the training data as the reference, to see whether what the model receives still looks like what it learned from. Outside Athena, `python service.py --log-requests requests.jsonl` does the same.
+- **Gate on them** like any metric: `drifted_columns == 0`, `prediction_drift == 0`, `missing_share <= 0.05` in a Quality Gate. With MLflow tracking on, the HTML reports are logged with the run (`olympia/reports/<node>/`).
+- **Live traffic:** local endpoints log every predicted row (its raw features, the prediction and a timestamp) to `logs/requests.jsonl` in their bundle and expose **Prometheus metrics** at `/metrics` (requests by status, latency histogram, rows, predictions by class). The **Endpoint Requests** node reads that log as a table: connect it as the *current* input of Data Drift Report or Prediction Drift, with the training data as the reference, to see whether what the model receives still looks like what it learned from. Outside Olympia, `python service.py --log-requests requests.jsonl` does the same.
 
 ### Schedules: run pipelines automatically
 
 **Schedules** (top bar) runs a saved pipeline file on a cron schedule: pick the file (or one from your library), a preset or a cron expression (`0 2 * * *` is every day at 02:00; the window shows what it means and the next three times), and save. **Run now** starts it immediately, and each schedule keeps the history of its runs: when, why, how long, and which node failed.
 
-- Schedules run while Athena is running, in this computer's local time. Times missed while Athena was closed aren't caught up, and a scheduled run waits if another pipeline is running (it never starts twice). `ATHENA_SCHEDULER=false` keeps them without running them.
+- Schedules run while Olympia is running, in this computer's local time. Times missed while Olympia was closed aren't caught up, and a scheduled run waits if another pipeline is running (it never starts twice). `OLYMPIA_SCHEDULER=false` keeps them without running them.
 - The **saved file** runs, not the canvas: save your changes for the next run to pick them up.
 - **Retrain only when the data drifts:** Data Drift Report (new data against the training data) → **Quality Gate** with the rule `dataset_drift == 1` and *When a rule fails* set to **skip**, with the new data passing through the gate into training and Model Saver / Register Model. Without drift the gate skips everything after it and the run still completes; with drift the model is retrained on the new data.
 - **Airflow and Dagster:** *Export Airflow DAG* / *Export Dagster job* (in Schedules, or Export Code with a cron) give a zip with a DAG or job that runs each node as its own task (so the orchestrator shows every step and can retry one), on the schedule, plus the standalone script, ready to drop into your orchestrator.
@@ -275,11 +275,11 @@ Install the extra once: `uv sync --extra monitoring` (Evidently).
 - **Unchanged nodes aren't recomputed.** When you run again, every node whose settings, upstream nodes and input files are unchanged reuses its earlier result; it shows a **cached** tag and says so in its Logs tab. Change a node and only it and the nodes after it run again; edit the CSV file and everything that depends on it re-runs.
 - Nodes that write files, register models, or read from databases, APIs, cloud storage or custom code always run, since the outside world may have changed. If what they return is unchanged, the nodes after them still come from the cache. Turn **Cache** off in a node's execution settings to make it always run.
 - **Run from here** (in the inspector) re-runs the selected node and everything after it, taking the nodes before it from the cache. Hover the button to see which nodes will run.
-- The cache is capped by `ATHENA_CACHE_MAX_GB` and cleared when Athena stops, unless `ATHENA_KEEP_CACHE=true`.
+- The cache is capped by `OLYMPIA_CACHE_MAX_GB` and cleared when Olympia stops, unless `OLYMPIA_KEEP_CACHE=true`.
 
 ### Dataset snapshots
 
-The **Dataset Snapshot** node saves a Parquet copy of the table it receives, named after a hash of its contents (`training-data-3f9c1a....parquet` in `~/.athena/snapshots` or a folder you choose), and passes the table on. The same data always gives the same file, written once; any change gives a new one. Read a snapshot back with the **Parquet Loader** to reproduce a run on exactly the same data.
+The **Dataset Snapshot** node saves a Parquet copy of the table it receives, named after a hash of its contents (`training-data-3f9c1a....parquet` in `~/.olympia/snapshots` or a folder you choose), and passes the table on. The same data always gives the same file, written once; any change gives a new one. Read a snapshot back with the **Parquet Loader** to reproduce a run on exactly the same data.
 
 ### Data profiling
 
@@ -289,7 +289,7 @@ After a run, click a node, open **Data Preview** and press **Profile** next to a
 - **findings**: empty or constant columns, heavy missingness, ID-like columns, high-cardinality categories, strong skew, duplicate rows, a missing or imbalanced target, and columns that look like they leak the target;
 - the **target**'s distribution and which columns carry information about it (mutual information). The target is a column named `target` unless you pick another.
 
-Tables over 100,000 rows are profiled on a random sample, and the header says so. Download the table as CSV or Parquet from the same window. Outputs are kept until Athena restarts.
+Tables over 100,000 rows are profiled on a random sample, and the header says so. Download the table as CSV or Parquet from the same window. Outputs are kept until Olympia restarts.
 
 ### More models and smarter tuning
 
@@ -303,10 +303,10 @@ Tables over 100,000 rows are profiled on a random sample, and the header says so
 Install the extra once: `cd backend && uv sync --extra mlflow`. Then click **Tracking off** in the top bar to turn tracking on for the pipeline.
 
 - Every run is logged to MLflow: each node's settings, metrics, the trained models, the pipeline file and its exported Python script.
-- Runs go to Athena's built-in local store (`~/.athena/mlflow`, created on first use in about 20 seconds) or to your own MLflow server: add it under **Connections** as an *MLflow Tracking Server*.
+- Runs go to Olympia's built-in local store (`~/.olympia/mlflow`, created on first use in about 20 seconds) or to your own MLflow server: add it under **Connections** as an *MLflow Tracking Server*.
 - **Runs** shows the experiment's history. Select two or more runs to compare them side by side: best values in green, settings that differ in amber.
 - The **Register Model** node registers a trained model (with an optional alias such as `champion`); **Load Registered Model** brings one back into any pipeline, by alias or version.
-- To browse the local store in MLflow's own UI: `uv run mlflow ui --backend-store-uri sqlite:///$HOME/.athena/mlflow/mlflow.db`.
+- To browse the local store in MLflow's own UI: `uv run mlflow ui --backend-store-uri sqlite:///$HOME/.olympia/mlflow/mlflow.db`.
 
 ### Forecasting
 
@@ -355,22 +355,22 @@ Each node's inspector has an **Execution** section: a timeout, retries with back
 **Runs on** picks where a node runs: the local worker (default) or **Ray**. With Ray, the node runs as a Ray task with the CPUs, memory and GPUs you set reserved for it, and joblib work inside it (forests, grid and random search, cross-validation with `n_jobs`) spreads over the cluster.
 
 - **Ray (local cluster)** starts a Ray cluster on this machine for the run (a few seconds), handy to use a GPU or more cores without changing anything else.
-- For a remote cluster, add a **Ray cluster** connection (Connections → ＋ Ray cluster) with its address (`ray://head:10001`), then choose it in **Runs on**. Athena can send its own code with each task; the cluster needs the ML libraries the node uses (the connection's *Extra pip packages* can install them).
-- Install with `uv pip install 'athena-backend[ray]'`. Results are cached the same way wherever a node ran, logs arrive when a Ray node finishes, and the exported script always runs locally.
+- For a remote cluster, add a **Ray cluster** connection (Connections → ＋ Ray cluster) with its address (`ray://head:10001`), then choose it in **Runs on**. Olympia can send its own code with each task; the cluster needs the ML libraries the node uses (the connection's *Extra pip packages* can install them).
+- Install with `uv pip install 'olympia-backend[ray]'`. Results are cached the same way wherever a node ran, logs arrive when a Ray node finishes, and the exported script always runs locally.
 
-**Another machine (a runner):** to run nodes on a GPU box or a server next to the data, install Athena there and start `athena-runner`. It listens on 127.0.0.1:8765 and prints a token. Then add an **Athena runner** connection with its URL and token, and choose it in **Runs on**.
+**Another machine (a runner):** to run nodes on a GPU box or a server next to the data, install Olympia there and start `olympia-runner`. It listens on 127.0.0.1:8765 and prints a token. Then add an **Olympia runner** connection with its URL and token, and choose it in **Runs on**.
 
-- **Reaching it:** the simplest safe way is an SSH tunnel: `ssh -L 8765:127.0.0.1:8765 you@gpu-box`, then use `http://127.0.0.1:8765` as the URL. To serve it on a network, give it a token you choose (`ATHENA_RUNNER_TOKEN`) and TLS (`--ssl-certfile/--ssl-keyfile`). Whoever has the token can run code on that machine.
+- **Reaching it:** the simplest safe way is an SSH tunnel: `ssh -L 8765:127.0.0.1:8765 you@gpu-box`, then use `http://127.0.0.1:8765` as the URL. To serve it on a network, give it a token you choose (`OLYMPIA_RUNNER_TOKEN`) and TLS (`--ssl-certfile/--ssl-keyfile`). Whoever has the token can run code on that machine.
 - **While it runs:** the node's logs stream into the inspector, Stop cancels it on the runner, and `--max-jobs` sets how many nodes it runs at once (the rest wait).
 - **File paths** in a node that runs on a runner are that machine's paths (handy for data that lives there). Inputs from earlier nodes are sent along with it.
 
-**Kubernetes:** add a **Kubernetes cluster** connection and choose it in **Runs on** to run a node as a Kubernetes Job. Install the client with `uv pip install 'athena-backend[k8s]'`.
+**Kubernetes:** add a **Kubernetes cluster** connection and choose it in **Runs on** to run a node as a Kubernetes Job. Install the client with `uv pip install 'olympia-backend[k8s]'`.
 
-- **Cluster access** comes from your kubeconfig (a context in it), or the service account when Athena runs inside the cluster. Nothing secret is stored in the connection.
-- **Container image:** Python with the libraries your nodes use, plus `fsspec` and your artifact store's driver (e.g. `s3fs`). Athena's own code is sent with each Job unless the image already has `athena-backend`. For example:
+- **Cluster access** comes from your kubeconfig (a context in it), or the service account when Olympia runs inside the cluster. Nothing secret is stored in the connection.
+- **Container image:** Python with the libraries your nodes use, plus `fsspec` and your artifact store's driver (e.g. `s3fs`). Olympia's own code is sent with each Job unless the image already has `olympia-backend`. For example:
   `FROM python:3.11-slim` + `RUN pip install pandas scikit-learn matplotlib pyarrow structlog pydantic pydantic-settings cloudpickle fsspec s3fs` (plus xgboost, lightgbm… if your nodes use them). Matching the library versions you train with locally keeps results identical.
-- **Artifact store:** where the node's inputs and outputs are exchanged, e.g. `s3://my-bucket/athena`. Athena reaches it with its usual credentials (or a saved storage connection); pods reach it through cluster identity (a service account) or a Secret loaded as environment variables.
-- The node's CPU, memory and GPUs become the pod's requests and limits (`nvidia.com/gpu`), and its timeout becomes the Job's deadline, so the pod stops even if Athena isn't around.
+- **Artifact store:** where the node's inputs and outputs are exchanged, e.g. `s3://my-bucket/olympia`. Olympia reaches it with its usual credentials (or a saved storage connection); pods reach it through cluster identity (a service account) or a Secret loaded as environment variables.
+- The node's CPU, memory and GPUs become the pod's requests and limits (`nvidia.com/gpu`), and its timeout becomes the Job's deadline, so the pod stops even if Olympia isn't around.
 - **Stop** deletes the Job. A wrong image fails the node straight away rather than at the deadline. A pod that crashes is kept for an hour for `kubectl logs`.
 
 
@@ -426,7 +426,7 @@ npm test
 ## Project structure
 
 ```
-athena/
+olympia/
 ├── package.json          # root dev scripts (npm run dev, install:all)
 │
 ├── frontend/             # React 18 + TypeScript + Vite
@@ -440,12 +440,12 @@ athena/
 │       └── types/        # TypeScript types mirroring backend Pydantic schemas
 │
 └── backend/              # FastAPI + Python ML stack
-    ├── athena/
+    ├── olympia/
     │   ├── api/          # REST routes: /api/pipelines, /api/runs, /api/nodes
     │   ├── core/         # DAG executor, registry, cache, event broker, codegen
     │   ├── nodes/        # ML node handlers (data, quality, feature, model, eval, deploy…)
     │   ├── schemas/      # Pydantic models for pipeline, events, artifacts
-    │   ├── storage/      # .athena file save/load, autosave rotation
+    │   ├── storage/      # .olympia file save/load, autosave rotation
     │   └── utils/        # DataFrame previews, matplotlib → base64, logging
     └── tests/            # pytest suite
 ```
@@ -454,27 +454,38 @@ athena/
 
 ## Configuration
 
-All backend settings are environment variables prefixed `ATHENA_`:
+All backend settings are environment variables prefixed `OLYMPIA_`:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `ATHENA_HOST` | `127.0.0.1` | Bind address (keep as-is; see security note below) |
-| `ATHENA_PORT` | `8000` | Backend port |
-| `ATHENA_DATA_DIR` | `~/.athena` | Cache, autosave, and settings root |
-| `ATHENA_NODE_TIMEOUT_S` | `300` | Per-node soft timeout in seconds |
-| `ATHENA_CACHE_MAX_GB` | `2` | Size limit of the node-result cache; the least recently used results are dropped first |
-| `ATHENA_KEEP_CACHE` | `false` | Keep cached node results when Athena restarts (otherwise the cache is cleared on exit) |
-| `ATHENA_LOG_LEVEL` | `INFO` | structlog level |
-| `ATHENA_ALLOW_CUSTOM_CODE` | `true` | Set to `false` to disable the Custom Code node |
-| `ATHENA_SCHEDULER` | `true` | Set to `false` to keep schedules without running them |
+| `OLYMPIA_HOST` | `127.0.0.1` | Bind address (keep as-is; see security note below) |
+| `OLYMPIA_PORT` | `8000` | Backend port |
+| `OLYMPIA_DATA_DIR` | `~/.olympia` | Cache, autosave, and settings root |
+| `OLYMPIA_NODE_TIMEOUT_S` | `300` | Per-node soft timeout in seconds |
+| `OLYMPIA_CACHE_MAX_GB` | `2` | Size limit of the node-result cache; the least recently used results are dropped first |
+| `OLYMPIA_KEEP_CACHE` | `false` | Keep cached node results when Olympia restarts (otherwise the cache is cleared on exit) |
+| `OLYMPIA_LOG_LEVEL` | `INFO` | structlog level |
+| `OLYMPIA_ALLOW_CUSTOM_CODE` | `true` | Set to `false` to disable the Custom Code node |
+| `OLYMPIA_SCHEDULER` | `true` | Set to `false` to keep schedules without running them |
 
 Example — raise the node timeout:
 
 ```bash
-ATHENA_NODE_TIMEOUT_S=600 uv run uvicorn athena.main:app --reload --port 8001
+OLYMPIA_NODE_TIMEOUT_S=600 uv run uvicorn olympia.main:app --reload --port 8001
 ```
 
 ---
+
+
+### Coming from Athena?
+
+Olympia was called Athena. Everything you saved keeps working:
+
+- If `~/.athena` exists and `~/.olympia` doesn't, Olympia keeps using `~/.athena` (rename the folder to `~/.olympia` whenever you like).
+- `ATHENA_*` environment variables are still read (`OLYMPIA_*` wins when both are set), and so is `ATHENA_RUNNER_TOKEN`.
+- Connection secrets saved in the keychain under "athena" are still found; new ones are stored under "olympia".
+- `.athena` pipeline files load and appear in your library; new saves use `.olympia`.
+- Models, bundles and plugins made before the rename still load (`athena.*` imports resolve to `olympia.*`).
 
 ## Keyboard shortcuts
 
@@ -491,9 +502,9 @@ ATHENA_NODE_TIMEOUT_S=600 uv run uvicorn athena.main:app --reload --port 8001
 
 ## Autosave & recovery
 
-The app autosaves your pipeline to `~/.athena/autosave/latest.athena` every 10 seconds when there are unsaved changes. On next launch, if the autosave differs from the default starter pipeline, Athena automatically restores it and shows a notification.
+The app autosaves your pipeline to `~/.olympia/autosave/latest.olympia` every 10 seconds when there are unsaved changes. On next launch, if the autosave differs from the default starter pipeline, Olympia automatically restores it and shows a notification.
 
-Up to 5 rotated autosave snapshots are kept (`autosave-1.athena` … `autosave-5.athena`).
+Up to 5 rotated autosave snapshots are kept (`autosave-1.olympia` … `autosave-5.olympia`).
 
 ---
 
@@ -510,7 +521,7 @@ C:\Users\you\datasets\iris.csv      # Windows
 
 ## Security note
 
-Athena binds to `127.0.0.1` by default and is intended for **single-user, local use only**. Do not set `ATHENA_HOST=0.0.0.0` unless you understand the implications — the backend exposes your local filesystem and can execute arbitrary Python via the Custom Code node.
+Olympia binds to `127.0.0.1` by default and is intended for **single-user, local use only**. Do not set `OLYMPIA_HOST=0.0.0.0` unless you understand the implications — the backend exposes your local filesystem and can execute arbitrary Python via the Custom Code node.
 
 ---
 
@@ -539,5 +550,5 @@ Stop-Process -Id <PID> -Force
 ```
 
 **Python version mismatch**
-- Athena requires Python 3.11+. Check with `python --version` or `python3 --version`.
+- Olympia requires Python 3.11+. Check with `python --version` or `python3 --version`.
 - `uv` will automatically use the right version if you have it installed; otherwise install Python 3.11 from [python.org](https://www.python.org/downloads/).

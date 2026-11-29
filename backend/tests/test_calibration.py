@@ -12,13 +12,13 @@ from sklearn.metrics import brier_score_loss
 from sklearn.model_selection import train_test_split
 from sklearn.naive_bayes import GaussianNB
 
-from athena.core.handler import ExecutionContext
-from athena.nodes.calibration import (
+from olympia.core.handler import ExecutionContext
+from olympia.nodes.calibration import (
     CalibrateHandler,
     CalibrationCurveHandler,
     ThresholdTuneHandler,
-    _athena_threshold,
-    _athena_tuning_scores,
+    _olympia_threshold,
+    _olympia_tuning_scores,
 )
 
 
@@ -83,7 +83,7 @@ def test_threshold_search_matches_brute_force():
     rng = np.random.default_rng(3)
     is_pos = rng.random(500) < 0.2
     scores = np.clip(is_pos * 0.35 + rng.random(500) * 0.65, 0, 1)
-    t, table = _athena_threshold(scores, is_pos, "f1")
+    t, table = _olympia_threshold(scores, is_pos, "f1")
     best = max(table["threshold"], key=lambda c: _f1(scores >= c, is_pos))
     assert _f1(scores >= t, is_pos) == pytest.approx(_f1(scores >= best, is_pos))
     i = int(np.argmin(np.abs(table["threshold"] - t)))
@@ -110,8 +110,8 @@ def test_threshold_objectives(data):
     assert rep["f1"] >= rep["f1_at_0.5"]  # on imbalanced data, 0.5 is rarely the best cut-off
     # the top-scored row is a negative, so precision never exceeds 0.5
     with pytest.raises(ValueError, match="No threshold reaches precision 0.6"):
-        _athena_threshold([0.9, 0.8, 0.7, 0.6], [False, True, False, True], "max_recall_at_precision", 0.6)
-    t, _table = _athena_threshold([0.9, 0.8, 0.7, 0.6], [False, True, False, True], "max_recall_at_precision", 0.5)
+        _olympia_threshold([0.9, 0.8, 0.7, 0.6], [False, True, False, True], "max_recall_at_precision", 0.6)
+    t, _table = _olympia_threshold([0.9, 0.8, 0.7, 0.6], [False, True, False, True], "max_recall_at_precision", 0.5)
     assert t <= 0.6  # every row positive: precision 0.5 and recall 1.0 beats recall 0.5 at the same precision
     assert 0.2 < t  # all thresholds up to 0.6 tie; it takes the middle of that range, not the edge
 
@@ -128,7 +128,7 @@ def test_tuned_model_predicts_with_the_threshold(data):
 def test_threshold_without_validation_uses_out_of_fold_scores(data):
     X_tr, y_tr, *_ = data
     rf = RandomForestClassifier(n_estimators=30, random_state=0).fit(X_tr, y_tr)
-    scores, is_pos, _ = _athena_tuning_scores(rf, X_tr, y_tr, cv=4)
+    scores, is_pos, _ = _olympia_tuning_scores(rf, X_tr, y_tr, cv=4)
     in_sample = rf.predict_proba(X_tr)[:, 1]
     # a forest is near-certain about its own training rows; out-of-fold scores are honest
     assert brier_score_loss(is_pos, scores) > 2 * brier_score_loss(y_tr == 1, in_sample)
@@ -142,7 +142,7 @@ def test_string_labels_positive_class_and_errors(data):
     model, _rep = ThresholdTuneHandler()(_ctx({"positive_class": "churn"}, [lr, X_tr, ys, X_va, y_va.map(names)])).outputs
     assert set(model.predict(X_te)) <= {"stay", "churn"}
     # "stay" sorts after "churn", so the default positive class would be "stay"; naming it flips the scores
-    _, _flip, pos = _athena_tuning_scores(lr, X_tr, ys, X_va, y_va.map(names))
+    _, _flip, pos = _olympia_tuning_scores(lr, X_tr, ys, X_va, y_va.map(names))
     assert pos == "stay"
     with pytest.raises(ValueError, match="isn't one of the classes"):
         ThresholdTuneHandler()(_ctx({"positive_class": "nope"}, [lr, X_tr, ys, X_va, y_va.map(names)]))

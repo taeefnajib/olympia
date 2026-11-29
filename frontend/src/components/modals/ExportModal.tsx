@@ -77,7 +77,7 @@ export function ExportModal() {
                    style={{ flex: 1, fontFamily: 'var(--mono)', fontSize: 11.5, padding: '5px 8px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)' }} />
           </label>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5 }}>
-            The script and notebook run without Athena. To keep a trained model, add a Model Saver or Register Model node.
+            The script and notebook run without Olympia. To keep a trained model, add a Model Saver or Register Model node.
           </div>
         </div>
       </div>

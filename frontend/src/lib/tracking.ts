@@ -16,7 +16,7 @@ export interface TrackedRun {
   duration_ms: number | null
   metrics: Record<string, number>
   params: Record<string, string>
-  athena_run_id: string | null
+  olympia_run_id: string | null
   pipeline: string | null
   node_labels: string | null
 }

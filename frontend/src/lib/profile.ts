@@ -1,4 +1,4 @@
-// Dataset profiles and downloads of node outputs from a finished run (backend: athena/profiling.py, api/runs.py).
+// Dataset profiles and downloads of node outputs from a finished run (backend: olympia/profiling.py, api/runs.py).
 
 export interface Histogram { edges: Array<number | null>; counts: number[] }
 export interface TopValue { value: string; count: number }

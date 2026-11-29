@@ -37,7 +37,7 @@ export interface PipelineSpec {
 /** spec.metadata.tracking: where (and whether) runs of this pipeline are logged. Mirrors backend TrackingSettings. */
 export interface TrackingSettings {
   enabled: boolean
-  connection: string      // "" = Athena's local MLflow store
+  connection: string      // "" = Olympia's local MLflow store
   experiment: string      // "" = the pipeline's name
   log_models: boolean
   log_code: boolean

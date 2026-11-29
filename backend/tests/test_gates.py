@@ -9,17 +9,17 @@ import structlog
 from fastapi.testclient import TestClient
 from sklearn.linear_model import LogisticRegression
 
-from athena.config import settings
-from athena.core.handler import ExecutionContext
-from athena.main import app
-from athena.nodes.gates import (
+from olympia.config import settings
+from olympia.core.handler import ExecutionContext
+from olympia.main import app
+from olympia.nodes.gates import (
     FairnessCheckHandler,
     QualityGateHandler,
-    _athena_check_rules,
-    _athena_fairness,
+    _olympia_check_rules,
+    _olympia_fairness,
 )
-from athena.runtime.engine import run_spec
-from athena.schemas.pipeline import PipelineSpec
+from olympia.runtime.engine import run_spec
+from olympia.schemas.pipeline import PipelineSpec
 
 client = TestClient(app)
 
@@ -29,15 +29,15 @@ def _ctx(config: dict, inputs: list) -> ExecutionContext:
 
 
 def test_rules_are_checked_and_explained():
-    res = _athena_check_rules([{"f1": 0.91, "roc_auc": 0.8}, {"drifted_columns": 0}, None],
+    res = _olympia_check_rules([{"f1": 0.91, "roc_auc": 0.8}, {"drifted_columns": 0}, None],
                               "f1 >= 0.9   # main target\n\nroc_auc > 0.85\ndrifted_columns == 0")
     assert [(m, ok) for _, m, _, ok in res] == [("f1", True), ("roc_auc", False), ("drifted_columns", True)]
     with pytest.raises(ValueError, match="write it like"):
-        _athena_check_rules([{"f1": 1}], "f1 is great")
+        _olympia_check_rules([{"f1": 1}], "f1 is great")
     with pytest.raises(ValueError, match="Available: f1"):
-        _athena_check_rules([{"f1": 1}], "accuracy >= 0.5")
+        _olympia_check_rules([{"f1": 1}], "accuracy >= 0.5")
     with pytest.raises(ValueError, match="at least one rule"):
-        _athena_check_rules([{"f1": 1}], "# nothing")
+        _olympia_check_rules([{"f1": 1}], "# nothing")
 
 
 def test_gate_stops_or_warns_and_passes_the_model_through():
@@ -101,7 +101,7 @@ def test_fairness_numbers_match_a_hand_calculation(tmp_path: Path):
     df = pd.read_csv(groups_csv(tmp_path))
     X, y = df[["x1", "x2", "region"]], df["target"]
     model = LogisticRegression().fit(X, y)
-    report, groups = _athena_fairness(model, X, y, "region")
+    report, groups = _olympia_fairness(model, X, y, "region")
     pred = model.predict(X) == 1
     sel = [pred[(X["region"] == g).to_numpy()].mean() for g in (0, 1, 2)]
     assert [g["group"] for g in groups] == ["0", "1", "2"]
@@ -111,9 +111,9 @@ def test_fairness_numbers_match_a_hand_calculation(tmp_path: Path):
     res = FairnessCheckHandler()(_ctx({"sensitive_col": "region"}, [model, X, y]))
     assert res.preview.kind == "plot" and res.metrics["groups"] == 3
     with pytest.raises(ValueError, match="distinct values"):
-        _athena_fairness(model, X, y, "x1")
+        _olympia_fairness(model, X, y, "x1")
     with pytest.raises(ValueError, match="isn't in the test features"):
-        _athena_fairness(model, X, y, "gender")
+        _olympia_fairness(model, X, y, "gender")
     with pytest.raises(ValueError, match="Choose the sensitive column"):
         FairnessCheckHandler()(_ctx({}, [model, X, y]))
 
@@ -144,7 +144,7 @@ def test_worker_logs_non_ascii_characters():
     import subprocess
     import sys
     code = ("import sys, io; sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='cp1252');"
-            "from athena.utils.tracing import utf8_output; utf8_output(); print('✓ São Paulo ✗')")
+            "from olympia.utils.tracing import utf8_output; utf8_output(); print('✓ São Paulo ✗')")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, check=False)
     assert out.returncode == 0, out.stderr.decode(errors="replace")
     assert "São Paulo" in out.stdout.decode("utf-8")

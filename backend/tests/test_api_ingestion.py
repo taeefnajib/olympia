@@ -14,13 +14,13 @@ pytest.importorskip("dlt")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import athena.core.executor as exe  # noqa: E402
-from athena.connectors import secrets  # noqa: E402
-from athena.core.codegen import pipeline_to_python  # noqa: E402
-from athena.core.events import EventBroker  # noqa: E402
-from athena.main import app  # noqa: E402
-from athena.runtime.engine import run_spec  # noqa: E402
-from athena.schemas.pipeline import PipelineSpec  # noqa: E402
+import olympia.core.executor as exe  # noqa: E402
+from olympia.connectors import secrets  # noqa: E402
+from olympia.core.codegen import pipeline_to_python  # noqa: E402
+from olympia.core.events import EventBroker  # noqa: E402
+from olympia.main import app  # noqa: E402
+from olympia.runtime.engine import run_spec  # noqa: E402
+from olympia.schemas.pipeline import PipelineSpec  # noqa: E402
 
 client = TestClient(app)
 ROWS = [{"id": i, "name": f"user{i}", "address": {"city": ["Dhaka", "Berlin"][i % 2], "zip": f"{1000 + i}"}, "tags": ["a", "b"][: i % 3]}
@@ -163,14 +163,14 @@ def test_bad_credentials_are_a_clear_node_error(api_url: str, tmp_path: Path):
     assert err["status"] == "error" and "API fetch failed" in err["error"]["message"] and "401" in err["error"]["message"]
 
 
-def test_export_matches_athena_and_hides_the_token(api_url: str, tmp_path: Path, monkeypatch):
+def test_export_matches_olympia_and_hides_the_token(api_url: str, tmp_path: Path, monkeypatch):
     from tests.test_export_equivalence import run_both
     _connect(api_url)
     spec = _spec(path="/pages", paginator="page_number", data_selector="data.items", response_path="total_pages")
     code = pipeline_to_python(spec)
-    assert TOKEN not in code and "os.environ['ATHENA_MOCK_TOKEN']" in code
+    assert TOKEN not in code and "os.environ['OLYMPIA_MOCK_TOKEN']" in code
     assert code.index('RUNTIME__DLTHUB_TELEMETRY') < code.index("import dlt")  # telemetry off before dlt loads
-    monkeypatch.setenv("ATHENA_MOCK_TOKEN", TOKEN)
+    monkeypatch.setenv("OLYMPIA_MOCK_TOKEN", TOKEN)
     run_both(spec, tmp_path)
 
 

@@ -36,7 +36,7 @@ export function CompareModal() {
       setSpecs([spec, current])
       setAgainst(label)
     } catch {
-      showToast("Couldn't load that pipeline: check the path is an .athena file", 'error')
+      showToast("Couldn't load that pipeline: check the path is an .olympia file", 'error')
     }
   }
   const mark = () => {
@@ -94,7 +94,7 @@ export function CompareModal() {
               </button>
             ))}
             <div style={{ fontSize: 11, color: 'var(--text-muted)', margin: '10px 0 4px' }}>or a file path</div>
-            <input value={path} onChange={e => setPath(e.target.value)} placeholder="C:\path\pipeline.athena" onKeyDown={e => { if (e.key === 'Enter' && path.trim()) compare(path, path.trim()) }}
+            <input value={path} onChange={e => setPath(e.target.value)} placeholder="C:\path\pipeline.olympia" onKeyDown={e => { if (e.key === 'Enter' && path.trim()) compare(path, path.trim()) }}
                    style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, padding: '6px 8px', color: 'var(--text)', fontSize: 11.5, fontFamily: 'var(--mono)' }} />
             <button style={{ ...btn, marginTop: 4 }} disabled={!path.trim()} onClick={() => compare(path, path.trim())}>Compare</button>
           </div>

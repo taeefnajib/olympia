@@ -11,7 +11,7 @@ interface Bundle {
   name: string; slug: string; path: string; model: string; task: string; version: string; features: Feature[]; classes: unknown[]
   source: { pipeline?: string; node_label?: string; run_id?: string }
   preprocessing_not_included: string[]; preprocessing_replayed: string[]; training_only: string[]
-  preprocessing_verified: boolean; preprocessing_note: string; needs_athena: boolean
+  preprocessing_verified: boolean; preprocessing_note: string; needs_olympia: boolean
   evaluation: Array<{ node: string; id: string; report: Record<string, number> }>
   quality_gates: Array<{ node: string; id: string; rules: string; on_fail: string; passed: boolean | null }>
   endpoint: { running: boolean; url: string | null }
@@ -168,9 +168,9 @@ export function ServingModal() {
                     {current.preprocessing_not_included.join(', ')}.
                   </div>
                 )}
-                {current.needs_athena && (
+                {current.needs_olympia && (
                   <div role="note" style={{ marginTop: 8, padding: '8px 12px', border: '1px solid var(--border2)', borderRadius: 8, fontSize: 12, color: 'var(--text-dim)' }}>
-                    This model uses an Athena estimator class: outside Athena, also <span style={mono}>pip install athena-backend</span>.
+                    This model uses an Olympia estimator class: outside Olympia, also <span style={mono}>pip install olympia-backend</span>.
                   </div>
                 )}
                 {current.endpoint.running && current.endpoint.url && (
@@ -235,7 +235,7 @@ export function ServingModal() {
                 <div style={label}>Batch predictions</div>
                 <div style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.6 }}>
                   Score a whole table with the same preprocessing: add <b>Batch Predict</b> (model: <span style={mono}>{current.name}</span>) after a loader,
-                  then CSV Export, and put the pipeline on a schedule. Outside Athena: <span style={mono}>python service.py --predict-file new.csv --output predictions.csv</span>.
+                  then CSV Export, and put the pipeline on a schedule. Outside Olympia: <span style={mono}>python service.py --predict-file new.csv --output predictions.csv</span>.
                 </div>
                 <div style={label}>Build</div>
                 <BuildSection slug={current.slug} build={current.build} tools={tools}
@@ -246,11 +246,11 @@ export function ServingModal() {
                                onError={m => showToast(m, 'error')} />
                 <div style={label}>Run it elsewhere</div>
                 <pre style={{ ...mono, margin: 0, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text-dim)', padding: 10, whiteSpace: 'pre-wrap' }}>
-{`# from the unzipped folder (${current.slug}/), no Athena needed
+{`# from the unzipped folder (${current.slug}/), no Olympia needed
 pip install -r requirements.txt && python service.py --port 8000
 python service.py --predict-file new.csv --output predictions.csv   # batch
 docker build -t ${current.slug} . && docker run -p 8000:8000 ${current.slug}
-bentoml serve service_bentoml:AthenaModel     # pip install bentoml`}
+bentoml serve service_bentoml:OlympiaModel     # pip install bentoml`}
                 </pre>
               </>
             )}

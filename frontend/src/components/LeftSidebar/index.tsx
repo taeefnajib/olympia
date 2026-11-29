@@ -57,7 +57,7 @@ function NodeLibItem({ node, color }: { node: NodeSpec; color: string }) {
   const [hov, setHov] = useState(false)
 
   const onDragStart = (e: React.DragEvent) => {
-    e.dataTransfer.setData('application/athena-node', node.type)
+    e.dataTransfer.setData('application/olympia-node', node.type)
     e.dataTransfer.effectAllowed = 'copy'
   }
 

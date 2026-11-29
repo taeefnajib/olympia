@@ -4,11 +4,11 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-import athena.core.executor as exe
-from athena.core.events import EventBroker
-from athena.runtime.engine import run_spec
-from athena.schemas.pipeline import PipelineSpec
-from athena.storage.files import load_pipeline, save_pipeline
+import olympia.core.executor as exe
+from olympia.core.events import EventBroker
+from olympia.runtime.engine import run_spec
+from olympia.schemas.pipeline import PipelineSpec
+from olympia.storage.files import load_pipeline, save_pipeline
 
 IRIS_CSV = str(Path(__file__).parent / "fixtures" / "data" / "iris.csv")
 
@@ -100,7 +100,7 @@ async def test_per_node_timeout_overrides_the_global_one():
 def test_policy_survives_save_and_load(tmp_path: Path):
     spec = _spec("return df", retry={"max_attempts": 3, "backoff_s": 2}, cache=False, timeout_s=90,
                  resources={"memory_gb": 4})
-    path = tmp_path / "p.athena"
+    path = tmp_path / "p.olympia"
     save_pipeline(str(path), spec)
     loaded = load_pipeline(str(path))
     n2 = loaded.node("n2")

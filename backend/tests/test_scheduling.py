@@ -15,11 +15,11 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from athena.config import settings
-from athena.core.events import EventBroker
-from athena.main import app
-from athena.scheduling import scheduler
-from athena.storage import schedules as store
+from olympia.config import settings
+from olympia.core.events import EventBroker
+from olympia.main import app
+from olympia.scheduling import scheduler
+from olympia.storage import schedules as store
 from tests.test_gates import _e, _n
 
 client = TestClient(app)
@@ -41,7 +41,7 @@ def _csv(tmp: Path, name: str = "in.csv", shift: float = 0.0, n: int = 300, seed
 
 
 def _pipeline_file(tmp: Path, nodes: list, edges: list, name: str = "job") -> Path:
-    path = tmp / f"{name}.athena"
+    path = tmp / f"{name}.olympia"
     path.write_text(json.dumps({"version": 2, "name": name, "nodes": nodes, "edges": edges}), encoding="utf-8")
     return path
 
@@ -82,7 +82,7 @@ def test_store_validates_and_keeps_history(data_dir: Path):
 def test_catch_up_skips_missed_runs(data_dir: Path):
     pipe, out = _copy_pipeline(data_dir)
     store.upsert("s", str(pipe), "0 * * * *")
-    store.update("s", next_run="2020-01-01T00:00:00")  # missed while Athena was closed
+    store.update("s", next_run="2020-01-01T00:00:00")  # missed while Olympia was closed
     t = datetime(2026, 11, 28, 10, 7)
     scheduler.catch_up(t)
     assert store.get("s").next_run == "2026-11-28T11:00:00" and not out.exists() and store.get("s").history == []
@@ -136,7 +136,7 @@ def test_api(data_dir: Path):
     p = client.get("/api/schedules/preview", params={"cron": "0 9 * * 1-5"}).json()
     assert p["description"] == "Weekdays at 09:00" and len(p["next"]) == 3
     assert client.get("/api/schedules/preview", params={"cron": "0 25 * * *"}).json()["detail"]["code"] == "CRON_INVALID"
-    bad = client.put("/api/schedules", json={"name": "x", "pipeline": str(data_dir / "nope.athena"), "cron": "@daily"})
+    bad = client.put("/api/schedules", json={"name": "x", "pipeline": str(data_dir / "nope.olympia"), "cron": "@daily"})
     assert bad.status_code == 400 and bad.json()["detail"]["code"] == "FILE_NOT_FOUND"
     bad = client.put("/api/schedules", json={"name": "x", "pipeline": str(pipe), "cron": "sometimes"})
     assert bad.json()["detail"]["code"] == "SCHEDULE_INVALID" and "5 fields" in bad.json()["detail"]["detail"]
@@ -304,9 +304,9 @@ def test_steps_module_matches_the_script(tmp_path: Path, monkeypatch):
     """The per-node steps, run in order through their artifact files, compute what the single script computes."""
     import pickle
 
-    from athena.core.codegen import pipeline_to_python
-    from athena.core.orchestrator_steps import pipeline_to_steps
-    from athena.schemas.pipeline import PipelineSpec
+    from olympia.core.codegen import pipeline_to_python
+    from olympia.core.orchestrator_steps import pipeline_to_steps
+    from olympia.schemas.pipeline import PipelineSpec
     backend = Path(__file__).parents[1]
     spec = PipelineSpec.model_validate({"version": 2, "name": "steps", "nodes": [
         _n("csv", "csv_loader", path=str(backend / "data.csv")), _n("imp", "imputer", strategy="median"), _n("tt", "train_test"),
@@ -314,13 +314,13 @@ def test_steps_module_matches_the_script(tmp_path: Path, monkeypatch):
         _e("a", "csv", "imp"), _e("b", "imp", "tt"), _e("c", "tt", "rf", 0, 0), _e("d", "tt", "rf", 1, 1),
         _e("e", "rf", "met", 0, 0), _e("f", "tt", "met", 2, 1), _e("g", "tt", "met", 3, 2)]})
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("ATHENA_ARTIFACTS", str(tmp_path / "artifacts"))
+    monkeypatch.setenv("OLYMPIA_ARTIFACTS", str(tmp_path / "artifacts"))
     script: dict = {"__name__": "__main__"}
     exec(compile(pipeline_to_python(spec), "pipeline.py", "exec"), script)  # noqa: S102 - the export under test
     steps_src = pipeline_to_steps(spec, "steps")
     (tmp_path / "steps_mod.py").write_text(steps_src, encoding="utf-8")
     proc = subprocess.run([sys.executable, "steps_mod.py"], cwd=tmp_path, capture_output=True, text=True, timeout=300,
-                          env={**__import__("os").environ, "ATHENA_ARTIFACTS": str(tmp_path / "artifacts")}, check=False)
+                          env={**__import__("os").environ, "OLYMPIA_ARTIFACTS": str(tmp_path / "artifacts")}, check=False)
     assert proc.returncode == 0, proc.stderr[-2000:]
     run_dir = next((tmp_path / "artifacts" / "steps").iterdir())
     with (run_dir / "report_met.pkl").open("rb") as fh:

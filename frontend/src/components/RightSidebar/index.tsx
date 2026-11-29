@@ -268,7 +268,7 @@ function FileField({ value, accept, onChange }: { value: string; accept?: string
         />
       </div>
       <div style={{ fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.5 }}>
-        Picked files are uploaded to <code style={{ fontFamily: 'var(--mono)' }}>~/.athena/uploads/</code>. You can also paste a path that already exists on this machine.
+        Picked files are uploaded to <code style={{ fontFamily: 'var(--mono)' }}>~/.olympia/uploads/</code>. You can also paste a path that already exists on this machine.
       </div>
     </div>
   )

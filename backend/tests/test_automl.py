@@ -8,12 +8,12 @@ import structlog
 
 pytest.importorskip("flaml")
 
-import athena.core.executor as exe  # noqa: E402
-from athena.core.codegen import pipeline_to_python  # noqa: E402
-from athena.core.events import EventBroker  # noqa: E402
-from athena.core.handler import ExecutionContext  # noqa: E402
-from athena.nodes.automl import AutoMLHandler, infer_task, resolve_metric  # noqa: E402
-from athena.schemas.pipeline import PipelineSpec  # noqa: E402
+import olympia.core.executor as exe  # noqa: E402
+from olympia.core.codegen import pipeline_to_python  # noqa: E402
+from olympia.core.events import EventBroker  # noqa: E402
+from olympia.core.handler import ExecutionContext  # noqa: E402
+from olympia.nodes.automl import AutoMLHandler, infer_task, resolve_metric  # noqa: E402
+from olympia.schemas.pipeline import PipelineSpec  # noqa: E402
 
 DATA_CSV = str(Path(__file__).parents[1] / "data.csv")
 FAST = {"time_budget": 3, "estimators": "rf, extra_tree", "random_state": 0}
@@ -110,13 +110,13 @@ async def test_automl_in_a_pipeline_feeds_the_metrics_node():
 @pytest.mark.asyncio
 async def test_tracked_automl_logs_its_leaderboard(mlflow_local_store):
     import mlflow
-    from athena.tracking.session import local_uri
+    from olympia.tracking.session import local_uri
     events = await _run(_pipeline({"enabled": True}), "automl-tracked")
     assert events[-1].status == "completed"
     run_id = next(e.tracking["run_id"] for e in events if e.type == "run_info" and e.tracking)
     client = mlflow.MlflowClient(tracking_uri=local_uri())
-    paths = {a.path for a in client.list_artifacts(run_id, "athena")}
-    assert "athena/n4_automl_leaderboard.json" in paths
+    paths = {a.path for a in client.list_artifacts(run_id, "olympia")}
+    assert "olympia/n4_automl_leaderboard.json" in paths
     run = client.get_run(run_id)
     assert run.data.params["n4.best.family"] in {"rf", "extra_tree"}
     assert "n4.best_roc_auc" in run.data.metrics

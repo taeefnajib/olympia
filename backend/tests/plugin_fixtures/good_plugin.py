@@ -1,9 +1,9 @@
 """A minimal third-party plugin, as a community package would write it."""
 from pydantic import BaseModel
 
-from athena.core.handler import ExecutionContext, HandlerResult
-from athena.core.registry import register_category
-from athena.sdk import Port, node, ui
+from olympia.core.handler import ExecutionContext, HandlerResult
+from olympia.core.registry import register_category
+from olympia.sdk import Port, node, ui
 
 register_category("community", "Community")
 
