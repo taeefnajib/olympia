@@ -113,7 +113,7 @@ def test_text_labels(tmp_path):
     net = _TorchMLPClassifier(epochs=5).fit(X, y)
     report = OnnxExportHandler()(_ctx({"path": str(tmp_path / "nn.onnx")}, [net, X])).outputs[0]
     outputs = [o.name for o in ort.InferenceSession(str(tmp_path / "nn.onnx"), providers=["CPUExecutionProvider"]).get_outputs()]
-    assert report["verified"] == 1.0 and outputs == ["probabilities"]  # text labels can't be a PyTorch tensor
+    assert report["verified"] == 1.0 and report["label_agreement"] == 1.0 and outputs == ["label", "probabilities"]
 
 
 def test_clean_errors(tmp_path):
@@ -128,8 +128,11 @@ def test_clean_errors(tmp_path):
         OnnxExportHandler()(_ctx({"path": str(tmp_path / "m.onnx")}, [lr, X.head(0)]))
     with pytest.raises(ValueError, match="Connect a trained model"):
         OnnxExportHandler()(_ctx({"path": str(tmp_path / "m.onnx")}, [lr, None]))
-    voting = _VotingEnsemble([lr, LogisticRegression(C=0.1).fit(X, y)], "soft")
-    with pytest.raises(ValueError, match="doesn't support _VotingEnsemble"):
+    from sklearn.feature_selection import SelectKBest
+    with pytest.raises(ValueError, match="isn't a trained model"):
+        OnnxExportHandler()(_ctx({"path": str(tmp_path / "s.onnx")}, [SelectKBest(k=2).fit(X, y), X]))
+    voting = _VotingEnsemble([lr, SelectKBest(k=2).fit(X, y)], "soft")
+    with pytest.raises(ValueError, match="needs every model to predict probabilities"):
         OnnxExportHandler()(_ctx({"path": str(tmp_path / "v.onnx")}, [voting, X]))
 
 
@@ -176,3 +179,97 @@ def test_olympia_calibration_and_decision_threshold_wrappers(labels, tmp_path):
     assert (tuned.predict(X) != rf.predict(X)).any()  # the threshold matters on this data
     report = OnnxExportHandler()(_ctx({"path": str(tmp_path / "thr.onnx")}, [tuned, X])).outputs[0]
     assert report["verified"] == 1.0 and report["label_agreement"] == 1.0
+
+
+def _check(model, X, tmp_path, name):
+    report = OnnxExportHandler()(_ctx({"path": str(tmp_path / f"{name}.onnx")}, [model, X])).outputs[0]
+    assert report["verified"] == 1.0, report
+    assert report.get("label_agreement", 1.0) == 1.0, report
+    return report
+
+
+def test_statsmodels(tmp_path):
+    pytest.importorskip("statsmodels")
+    from olympia.nodes.stats import _StatsLogit, _StatsOLS
+    X, y, r = _data()
+    _check(_StatsOLS(cov_type="HC3").fit(X, r), X, tmp_path, "ols")
+    _check(_StatsOLS(add_constant=False).fit(X, r), X, tmp_path, "ols_noconst")
+    _check(_StatsLogit().fit(X[["a", "b"]], y), X[["a", "b"]], tmp_path, "logit")
+
+
+@pytest.mark.parametrize("estimator", ["lgbm", "xgboost", "rf", "extra_tree", "lrl1"])
+def test_automl(estimator, tmp_path):
+    pytest.importorskip("flaml")
+    from flaml import AutoML
+    X, y, r = _data(labels=("no", "yes"))
+    clf = AutoML()
+    clf.fit(X, y, task="classification", time_budget=2, estimator_list=[estimator], verbose=0, mlflow_logging=False, seed=0)
+    _check(clf, X, tmp_path, f"automl_{estimator}")
+    if estimator == "lgbm":
+        reg = AutoML()
+        reg.fit(X, r, task="regression", time_budget=2, estimator_list=["lgbm"], verbose=0, mlflow_logging=False, seed=0)
+        _check(reg, X, tmp_path, "automl_reg")
+
+
+@pytest.mark.parametrize(("voting", "weights"), [("soft", None), ("soft", [3, 1, 1]), ("hard", None)])
+@pytest.mark.parametrize("labels", [(0, 1), ("no", "yes")])
+def test_voting(voting, weights, labels, tmp_path):
+    from lightgbm import LGBMClassifier
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.tree import DecisionTreeClassifier
+
+    from olympia.nodes.ensemble import _VotingEnsemble
+    X, y, _ = _data(labels)
+    members = [LogisticRegression().fit(X, y), DecisionTreeClassifier(max_depth=2, random_state=0).fit(X, y),
+               LGBMClassifier(n_estimators=10, verbose=-1).fit(X, y)]
+    ensemble = _VotingEnsemble(members, voting=voting, weights=weights)
+    assert set(ensemble.predict(X)) <= set(labels)  # class values, not positions
+    _check(ensemble, X, tmp_path, f"vote_{voting}")
+
+
+def test_stacking(tmp_path):
+    from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+    from sklearn.linear_model import LinearRegression, LogisticRegression, Ridge
+
+    from olympia.nodes.ensemble import _StackingEnsemble
+    X, y, r = _data(labels=("no", "yes"))
+    clf = _StackingEnsemble([RandomForestClassifier(10, random_state=0).fit(X, y), LogisticRegression().fit(X, y)],
+                            LogisticRegression(max_iter=200)).fit(X, y)
+    _check(clf, X, tmp_path, "stack_clf")
+    reg = _StackingEnsemble([RandomForestRegressor(10, random_state=0).fit(X, r), Ridge().fit(X, r)], LinearRegression()).fit(X, r)
+    _check(reg, X, tmp_path, "stack_reg")
+
+
+def test_fine_tuned_text_classifier(tiny_text_model, tmp_path):
+    pytest.importorskip("transformers")
+    from transformers import AutoTokenizer
+
+    from olympia.nodes.hf_finetune_core import _HFTextClassifier
+    rng = np.random.default_rng(0)
+    good, bad = ["good", "great", "fun", "loved"], ["bad", "awful", "boring", "dull"]
+    X = pd.DataFrame({"review": [f"the movie was {rng.choice(good if i % 2 else bad)}" for i in range(40)], "n": range(40)})
+    y = np.where(np.arange(40) % 2, "pos", "neg")
+    model = _HFTextClassifier("review", str(tiny_text_model), epochs=2, learning_rate=5e-3).fit(X, y)
+    report = _check(model, X, tmp_path, "text")
+    assert report["features"] == 1.0 and (tmp_path / "text_tokenizer" / "tokenizer.json").exists()
+    session = ort.InferenceSession(str(tmp_path / "text.onnx"), providers=["CPUExecutionProvider"])
+    inputs = json.loads(session.get_modelmeta().custom_metadata_map["inputs"])
+    tokenizer = AutoTokenizer.from_pretrained(tmp_path / "text_tokenizer")
+    # every training text has the same length, so nothing here was padded: the graph must still use the mask
+    texts = ["great", "the movie was great fun and the plot was not boring", "awful"]
+    for batch in ([texts[0]], [texts[1]], texts):
+        enc = tokenizer(batch, padding=True, return_tensors="np")
+        label, proba = session.run(None, {k: enc[k].astype(np.int64) for k in inputs})
+        np.testing.assert_allclose(proba, model.predict_proba(pd.DataFrame({"review": batch})), atol=1e-5)
+        assert list(label) == list(model.predict(pd.DataFrame({"review": batch})))
+
+
+def test_voting_node_rejects_models_with_different_classes():
+    from sklearn.linear_model import LogisticRegression
+
+    from olympia.nodes.ensemble import VotingHandler
+    X, y, _ = _data()
+    a, b = LogisticRegression().fit(X, y), LogisticRegression().fit(X, y.map({0: "no", 1: "yes"}))
+    with pytest.raises(ValueError, match="different classes"):
+        VotingHandler()(ExecutionContext(node_id="v", node_type="voting", config={}, inputs=[a, b], run_id="r",
+                                         cache_dir=Path("."), logger=structlog.get_logger()))
