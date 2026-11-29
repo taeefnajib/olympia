@@ -17,7 +17,7 @@
   <a href="https://fastapi.tiangolo.com"><img alt="FastAPI" src="https://img.shields.io/badge/backend-FastAPI-009688?logo=fastapi&logoColor=white"></a>
   <a href="https://scikit-learn.org"><img alt="scikit-learn" src="https://img.shields.io/badge/ML-scikit--learn%20%7C%20XGBoost-F7931E?logo=scikitlearn&logoColor=white"></a>
   <a href="#security-note"><img alt="Local-first, no telemetry" src="https://img.shields.io/badge/local--first-no%20telemetry-2ea44f"></a>
-  <a href="https://github.com/taeefnajib/athena/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/taeefnajib/athena?style=flat&logo=github"></a>
+  <a href="https://github.com/taeefnajib/olympia/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/taeefnajib/olympia?style=flat&logo=github"></a>
 </p>
 
 <p align="center">
@@ -99,7 +99,7 @@ Restart your terminal after installing so `uv` is on your `PATH`.
 ### 1. Clone the repository
 
 ```bash
-git clone <repo-url> olympia
+git clone https://github.com/taeefnajib/olympia.git
 cd olympia
 ```
 
