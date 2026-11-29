@@ -346,6 +346,32 @@ def test_onnx_export(tmp_path: Path):
     assert (tmp_path / "onnx" / "threshold.onnx").exists()
 
 
+def test_llm_transform(tmp_path: Path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from olympia.connectors import secrets
+    from olympia.main import app
+    from tests import llm_mock
+    url, srv = llm_mock.start()
+    old = secrets.get_store()
+    secrets.set_store(secrets.MemoryStore())
+    try:
+        TestClient(app).put("/api/connections", json={"name": "mock", "type": "llm_openai", "config": {
+            "api_key": llm_mock.KEY, "base_url": f"{url}/openai", "model": "mock-1"}}).raise_for_status()
+        monkeypatch.setenv("OPENAI_API_KEY", llm_mock.KEY)  # what the exported script reads
+        pd.DataFrame({"review": ["a great film", "boring", "loved it ONCE", "BROKEN"]}).to_csv(tmp_path / "reviews.csv", index=False)
+        g = G()
+        g.n("csv", "csv_loader", path=str(tmp_path / "reviews.csv"))
+        g.n("txt", "llm_transform", connection="mock", prompt="Summarise: {review}", column="summary"); g.e("csv", "txt")
+        g.n("fld", "llm_transform", connection="mock", prompt="{review}", output="fields",
+            fields="sentiment: positive|negative, score: number"); g.e("txt", "fld")
+        ns = run_both(g.spec(), tmp_path)  # Olympia and the script both call the mock; the tables match cell by cell
+        assert ns["df_fld"]["sentiment"].tolist()[:3] == ["positive", "negative", "positive"]
+    finally:
+        secrets.set_store(old)
+        srv.shutdown()
+
+
 def test_forecasting_nodes(tmp_path: Path):
     g = G()
     g.n("csv", "csv_loader", path=str(BACKEND / "timeseries_data.csv"))

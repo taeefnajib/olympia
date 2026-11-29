@@ -14,7 +14,7 @@ const RESPONSE = {
     spec('imputer', 'data', { inputs: [{ name: 'dataset', type: 'dataset' }], outputs: [{ name: 'dataset', type: 'dataset' }] }),
     spec('rf', 'model', { inputs: [{ name: 'X_train', type: 'X_train' }], outputs: [{ name: 'model', type: 'model' }] }),
     spec('automl', 'model', { available: false, unavailable_reason: 'not yet' }),
-    spec('my_plugin_node', 'llm'),
+    spec('my_plugin_node', 'genomics'),
   ],
 }
 
@@ -23,7 +23,7 @@ describe('node registry loaded from the backend', () => {
     applyNodesResponse(RESPONSE)
     expect(Object.keys(NODE_REGISTRY)).toHaveLength(5)
     expect(CATEGORY_META.data.color).toBe('var(--cat-data)')
-    expect(CATEGORY_META.llm.color).toMatch(/^oklch/)
+    expect(CATEGORY_META.genomics.color).toMatch(/^oklch/)
   })
 
   it('leaves unavailable nodes out of the library but keeps them loadable', () => {
@@ -47,7 +47,7 @@ describe('node registry loaded from the backend', () => {
   })
 
   it('gives plugin categories a stable colour', () => {
-    expect(categoryColor('llm')).toBe(categoryColor('llm'))
+    expect(categoryColor('genomics')).toBe(categoryColor('genomics'))
   })
 })
 

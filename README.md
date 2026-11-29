@@ -184,6 +184,16 @@ Click the **⚙ Settings** button in the top bar, then **AI models**, to connect
 - **Try it** sends a prompt and shows the answer, the time it took and the tokens used.
 - Data goes to a provider only when a node or Oly uses its connection. Change *API base URL* for a proxy, Z.ai outside mainland China, or Ollama on another machine.
 
+### LLM Transform: a prompt on every row
+
+The **LLM Transform** node (category *AI (LLM)*) sends a prompt for every row of a table to a language model and adds the answers as columns: classify, extract, summarise, translate, clean up. It uses an AI model connection (empty = the default model in Settings).
+
+- Write the prompt with `{column}` placeholders: `Classify the sentiment of this review as positive, negative or neutral: {review}`.
+- *Output: text* adds one column with the answer. *Output: fields* asks the model for a JSON object and adds one typed column per field: `sentiment: positive|negative|neutral, score: number, urgent: boolean`. Answers that don't fit (wrong option, not JSON) are asked again once, then left empty or stop the run, as you choose.
+- **Max rows** (default 500) refuses to start on a bigger table, so a large dataset can't run up a bill by accident: raise it, or sample first. *Parallel requests* sets how many calls run at once.
+- The Logs tab shows progress and the tokens used; **Stop** interrupts it. Re-running an unchanged pipeline reuses the cached answers instead of calling the model again.
+- The exported script calls the same provider and model; it reads the key from the provider's usual environment variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`, `ZHIPUAI_API_KEY`; none for Ollama).
+
 ### Connections (databases)
 
 Click **Connections** in the top bar to save a database connection (PostgreSQL, MySQL/MariaDB, SQLite, DuckDB, SQL Server, or any SQLAlchemy URL), then use the **SQL Query** node to pull data from it.
