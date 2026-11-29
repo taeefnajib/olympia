@@ -29,7 +29,7 @@ The backend serves a single user on `localhost`. It is not multi-tenant. There i
 - **ruff** + **mypy** (strict) for linting and typing
 - **uv** for package management; lockfile committed
 
-Avoid: Flask, Django, Celery (overkill for single-user), tensorflow/pytorch (out of scope), seaborn (matplotlib is enough).
+Avoid: Flask, Django, Celery (overkill for single-user), tensorflow (PyTorch is the deep learning library, as the optional extra `torch`), seaborn (matplotlib is enough).
 
 ---
 
@@ -392,6 +392,13 @@ Rules:
 
 - `nodes/stats.py` (extra `olympia-backend[stats]`): `sm_ols` and `sm_logit`. `_StatsOLS` / `_StatsLogit` (on `_StatsBase(BaseEstimator)`) are real scikit-learn estimators, so `clone()`, Metrics, Calibration and Decision Threshold work with them. They're self-contained and copied verbatim into exports; `HELPER_DEPS` in `core/export_helpers.py` pulls in a helper's base class.
 - PR-AUC is `average_precision_score` for the second class (binary) or the macro average over classes; the Metrics node and `pr_curve` (in `nodes/calibration.py`) agree.
+
+### Neural networks (PyTorch)
+
+- `nodes/neural.py` (extra `olympia-backend[torch]`): `torch_mlp` and `torch_mlp_reg`. The estimators are in `nodes/neural_core.py`: `_TorchMLP` (on `BaseEstimator`) with `_TorchMLPClassifier` / `_TorchMLPRegressor`, self-contained (torch imported inside methods) and copied verbatim into exports, so `clone()`, HP tuning, Metrics, Calibration and Serving work with them.
+- Training runs inside `torch.random.fork_rng`, seeded by `random_state`, so it is reproducible on the CPU and never moves PyTorch's global random state. Features are standardised with the training statistics; the regressor also standardises its target internally. The fitted network is kept on the CPU (`module_`) so it pickles and predicts anywhere.
+- Early stopping reuses the boosting nodes' `_fit` (X_val/y_val through `fit(..., eval_set=...)`; `patience` = *Early stopping rounds*) and restores the best epoch's weights.
+- Live logs and cancellation go through an `_on_epoch` attribute the handler sets for the fit and removes afterwards (it isn't a parameter, so `clone()` drops it and it is never pickled). On Stop it raises instead of returning a half-trained model, which the engine would otherwise cache.
 
 ### Forecasting and clustering
 

@@ -49,6 +49,7 @@ stats = ["statsmodels>=0.14.2"]
 monitoring = ["evidently>=0.7"]
 ray = ["ray[client]>=2.40"]  # run nodes on a Ray cluster (runtime "ray")
 k8s = ["kubernetes>=31.0"]  # run nodes as Kubernetes Jobs (runtime "k8s:<connection>")
+torch = ["torch>=2.4"]  # PyTorch neural network nodes (CPU wheels are enough; CUDA is used when present)
 dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.24.0",

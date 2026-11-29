@@ -17,7 +17,7 @@
   <a href="https://fastapi.tiangolo.com"><img alt="FastAPI" src="https://img.shields.io/badge/backend-FastAPI-009688?logo=fastapi&logoColor=white"></a>
   <a href="https://scikit-learn.org"><img alt="scikit-learn" src="https://img.shields.io/badge/ML-scikit--learn%20%7C%20XGBoost-F7931E?logo=scikitlearn&logoColor=white"></a>
   <a href="#security-note"><img alt="Local-first, no telemetry" src="https://img.shields.io/badge/local--first-no%20telemetry-2ea44f"></a>
-  <a href="https://github.com/taeefnajib/athena/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/taeefnajib/athena?style=flat&logo=github"></a>
+  <a href="https://github.com/taeefnajib/olympia/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/taeefnajib/olympia?style=flat&logo=github"></a>
 </p>
 
 <p align="center">
@@ -99,7 +99,7 @@ Restart your terminal after installing so `uv` is on your `PATH`.
 ### 1. Clone the repository
 
 ```bash
-git clone <repo-url> olympia
+git clone https://github.com/taeefnajib/olympia.git
 cd olympia
 ```
 
@@ -296,6 +296,7 @@ Tables over 100,000 rows are profiled on a random sample, and the header says so
 - **LightGBM** and **LightGBM Regressor** (included) and **CatBoost** / **CatBoost Regressor** (`uv sync --extra catboost`; handles text columns without one-hot encoding). Connect `X_val`/`y_val` and set *Early stopping rounds* to stop adding trees when validation stops improving.
 - **OLS Regression** and **Logistic Regression (statsmodels)** (`uv sync --extra stats`): the classic statistical models with inference. Besides the model, they output a coefficient table (estimate, standard error, t/z statistic, p-value, 95% interval), and the Logs tab shows the full statsmodels summary. Choose *HC3* standard errors when the error variance isn't constant. The models plug into every downstream node (Metrics, Confusion Matrix, Calibration, Decision Threshold, Predict…). Features must be numeric with no missing values.
 - **PR-AUC**: the Metrics node now reports average precision next to ROC AUC, and the **Precision-Recall Curve** node plots precision against recall with the no-skill baseline. On imbalanced data it is a more honest score than ROC AUC.
+- **Neural Network** and **Neural Network Regressor (PyTorch)** (`uv sync --extra torch`): feed-forward networks with configurable hidden layers, activation, dropout, Adam/AdamW/SGD and weight decay. Features are standardised for you (they must be numeric, with no missing values). Connect `X_val`/`y_val` and set *Early stopping rounds* to stop when the validation loss stops improving and keep the best epoch's weights; the Logs tab shows the loss as it trains, and **Stop** interrupts training. *Device: auto* uses a GPU when PyTorch sees one (only CPU runs are reproducible bit for bit). The exported script contains the same small network class, so it trains identically.
 - **HP Tuning Config → Optuna** (`uv sync --extra optuna`): smarter search than grid or random. A value list of more than three numbers (`10-200`) is searched as a range; each trial is cross-validated and shown in the Logs tab.
 
 ### Experiment tracking and model registry (MLflow)
@@ -404,7 +405,7 @@ cd backend
 uv run pytest
 ```
 
-Optional extras (`mlflow`, `automl`, `catboost`, `optuna`, `api`, `stats`, `monitoring`) have their own tests, which are skipped when the extra isn't installed: `uv sync --all-extras` runs everything.
+Optional extras (`mlflow`, `automl`, `catboost`, `optuna`, `api`, `stats`, `monitoring`, `torch`) have their own tests, which are skipped when the extra isn't installed: `uv sync --all-extras` runs everything.
 
 ```bash
 # Verbose output
