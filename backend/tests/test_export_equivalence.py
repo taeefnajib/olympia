@@ -6,6 +6,7 @@ Together the pipelines cover every node that has an export template (see test_ev
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -288,6 +289,23 @@ def test_statsmodels_and_pr_curve(tmp_path: Path):
     assert list(ns["df_ols"].columns)[:2] == ["term", "coef"]  # the coefficient table, compared cell by cell above
 
 
+def test_pytorch_networks(tmp_path: Path):
+    pytest.importorskip("torch")
+    g = G()
+    g.n("csv", "csv_loader", path=str(BACKEND / "data.csv"))
+    g.n("imp", "imputer", strategy="median"); g.e("csv", "imp")
+    g.n("tvt", "train_val_test"); g.e("imp", "tvt")
+    g.model("nn", "torch_mlp", "tvt", test_ports=(4, 5), val=(2, 3), epochs=300, early_stopping_rounds=8,
+            dropout=0.1, optimizer="adamw", learning_rate=0.005)
+    g.n("reg", "csv_loader", path=str(BACKEND / "regression_data.csv"))
+    g.n("rimp", "imputer", strategy="median"); g.e("reg", "rimp")
+    g.n("rtt", "train_test", stratify=False); g.e("rimp", "rtt")
+    g.model("nnr", "torch_mlp_reg", "rtt", metrics_task="regression", hidden_layers="32", epochs=80, activation="gelu")
+    ns = run_both(g.spec(), tmp_path)
+    assert ns["model_nn"].n_epochs_ < 300 and ns["report_nn_m"]["accuracy"] > 0.8
+    assert ns["report_nnr_m"]["r2"] > 0.5
+
+
 def test_forecasting_nodes(tmp_path: Path):
     g = G()
     g.n("csv", "csv_loader", path=str(BACKEND / "timeseries_data.csv"))
@@ -414,6 +432,8 @@ def test_every_template_is_exercised():
     elsewhere = {"db_connector", "storage_loader", "automl", "mlflow_register", "mlflow_load", "transformer_load",
                  "saas_fetch"}  # saas_fetch: tests/test_saas.py (needs its mock servers)
     templated = {t for t, m in NODE_META.items() if m.code is not None and not t.startswith("test_plugin")}
+    if importlib.util.find_spec("torch") is None:  # an optional extra; test_pytorch_networks is skipped without it
+        elsewhere |= {"torch_mlp", "torch_mlp_reg"}
     missing = templated - COVERED - elsewhere
     assert not missing, f"no equivalence test for: {sorted(missing)}"
 
