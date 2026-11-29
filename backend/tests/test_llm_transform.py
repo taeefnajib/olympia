@@ -123,3 +123,48 @@ def test_export_reads_the_key_from_the_environment(mock_url):
     assert llm_mock.KEY not in code and "from olympia" not in code and "# OpenAI, model mock-1; set OPENAI_API_KEY" in code
     spec.nodes[1].config["connection"] = "gone"
     assert "raise RuntimeError(\"The AI model connection 'gone' no longer exists\")" in pipeline_to_python(spec)
+
+
+# ---- LLM Synthetic Data ------------------------------------------------------------------------------------
+
+COLUMNS = "name: text, age: integer, plan: free|pro, spend: number, active: boolean"
+
+
+def _synth(config: dict, cancelled: bool = False):
+    from olympia.nodes.llm import LlmSyntheticHandler
+    ctx = ExecutionContext(node_id="s", node_type="llm_synthetic", config=config, inputs=[], run_id="r",
+                           cache_dir=Path("."), logger=structlog.get_logger(), _cancelled=lambda: cancelled)
+    return LlmSyntheticHandler()(ctx)
+
+
+def test_synthetic_rows_are_typed_batched_and_in_order(mock_url):
+    _connect(mock_url)
+    res = _synth({"connection": "mock", "description": "Gym members", "columns": COLUMNS, "rows": 23, "batch_size": 10})
+    df = res.outputs[0]
+    assert list(df.columns) == ["name", "age", "plan", "spend", "active"] and len(df) == 23
+    assert df["name"].tolist()[:3] == ["p1-0", "p1-1", "p1-2"] and df["name"].iloc[20] == "p3-0"  # batch order, not timing
+    assert df["age"].dtype.kind == "i" and df["active"].dtype == bool and set(df["plan"]) == {"free", "pro"}
+    assert res.metrics["requests"] == 3 and res.metrics["rejected"] == 0
+    first = llm_mock.MockLlm.calls[0]
+    assert "JSON array" in first["system"] and '"plan": "free" or "pro"' in first["system"] and first["body"]["temperature"] == 0.9
+
+
+def test_invalid_and_duplicate_rows_are_dropped_and_topped_up(mock_url):
+    _connect(mock_url)
+    dirty = _synth({"connection": "mock", "description": "DIRTY", "columns": COLUMNS, "rows": 12, "batch_size": 5})
+    assert len(dirty.outputs[0]) == 12 and dirty.metrics["rejected"] >= 6  # 2 bad rows per batch; extra rounds top up
+    assert "old" not in dirty.outputs[0]["age"].astype(str).tolist() and "gold" not in set(dirty.outputs[0]["plan"])
+    dupes = _synth({"connection": "mock", "description": "DUPES", "columns": COLUMNS, "rows": 20, "batch_size": 5})
+    assert len(dupes.outputs[0]) == 5 and dupes.metrics["duplicates"] > 0  # every batch repeats itself: it stops early
+    kept = _synth({"connection": "mock", "description": "DUPES", "columns": COLUMNS, "rows": 10, "batch_size": 5, "unique": False})
+    assert len(kept.outputs[0]) == 10
+
+
+def test_synthetic_errors_and_stop(mock_url):
+    _connect(mock_url)
+    with pytest.raises(ValueError, match="Declare the columns"):
+        _synth({"connection": "mock", "columns": " "})
+    with pytest.raises(RuntimeError, match="cancelled"):
+        _synth({"connection": "mock", "columns": COLUMNS, "rows": 30, "batch_size": 10}, cancelled=True)
+    with pytest.raises(ValueError, match="set a default model in Settings"):
+        _synth({"columns": COLUMNS})

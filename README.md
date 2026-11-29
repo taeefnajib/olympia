@@ -194,6 +194,15 @@ The **LLM Transform** node (category *AI (LLM)*) sends a prompt for every row of
 - The Logs tab shows progress and the tokens used; **Stop** interrupts it. Re-running an unchanged pipeline reuses the cached answers instead of calling the model again.
 - The exported script calls the same provider and model; it reads the key from the provider's usual environment variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`, `ZHIPUAI_API_KEY`; none for Ollama).
 
+### LLM Synthetic Data
+
+The **LLM Synthetic Data** node generates a table from a description and typed columns, for demos, tests, or data you can't share:
+
+- *Describe the data*: what a row is and what's realistic ("customers of a subscription software company; most on the free plan; bigger firms spend more").
+- *Columns* use the same syntax as LLM Transform's fields: `company: text, employees: integer, plan: free|pro|enterprise, monthly_spend: number, churned: boolean`.
+- Rows are requested in batches (*Rows per request*, in parallel); every row is checked against the column types, rows that don't fit and duplicates are dropped, and more batches are requested until you have *Rows* rows. If the model stops producing new valid rows, the node says how many it got and how to get more.
+- The result is cached like any node's, so re-running gives the same table until you change a setting. The exported script generates a new table each time it runs.
+
 ### Connections (databases)
 
 Click **Connections** in the top bar to save a database connection (PostgreSQL, MySQL/MariaDB, SQLite, DuckDB, SQL Server, or any SQLAlchemy URL), then use the **SQL Query** node to pull data from it.

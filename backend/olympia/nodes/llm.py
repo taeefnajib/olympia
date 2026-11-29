@@ -1,4 +1,4 @@
-"""LLM nodes (no extra install: the providers are reached over httpx): LLM Transform.
+"""LLM nodes (no extra install: the providers are reached over httpx): LLM Transform and LLM Synthetic Data.
 
 The work is in ``nodes/llm_core.py`` (copied verbatim into exports). This module resolves the connection,
 guards the number of calls, logs progress and tokens, and handles Stop.
@@ -12,7 +12,11 @@ from pydantic import BaseModel, Field
 from olympia.connectors.llm import LLM_TYPES
 from olympia.core.handler import ExecutionContext, HandlerResult
 from olympia.nodes.export import EXPORT
-from olympia.nodes.llm_core import _olympia_llm_caller, _olympia_llm_transform
+from olympia.nodes.llm_core import (
+    _olympia_llm_caller,
+    _olympia_llm_synthesize,
+    _olympia_llm_transform,
+)
 from olympia.sdk import Port, node, ui
 from olympia.utils.dataframes import preview_dataframe
 
@@ -113,3 +117,63 @@ class LlmTransformHandler:
                 ctx.logger.warning(err)
         metrics = {k: float(stats[k]) for k in ("rows", "failed", "input_tokens", "output_tokens")}
         return HandlerResult(outputs=[out], preview=preview_dataframe(out), metrics=metrics)
+
+
+@node(
+    "llm_synthetic", label="LLM Synthetic Data", category="llm",
+    description="Generate a realistic table with a language model from a description and typed columns",
+    outputs=[Port("dataset", "dataset")],
+    fields={
+        "connection": ui("AI model", widget="connection", connector=LLM_TYPES, empty_label="Default model (Settings)", help=CONNECTION_HELP),
+        "model": ui("Model", widget="resource", connection_field="connection", empty_label="The connection's default model",
+                    help="Empty = the connection's default model"),
+        "description": ui("Describe the data", widget="textarea",
+                          help="What each row is and what's realistic: ranges, proportions, relationships between columns"),
+        "columns": ui("Columns", help="Comma-separated name: type. Types: text, number, integer, boolean, or options a|b|c. "
+                                      "e.g. name: text, age: integer, plan: free|pro|team, monthly_spend: number, churned: boolean"),
+        "rows": ui("Rows", min=1, max=10000),
+        "batch_size": ui("Rows per request", min=1, max=200, help="Smaller batches are more reliable; larger ones use fewer requests"),
+        "concurrency": ui("Parallel requests", min=1, max=32),
+        "temperature": ui("Temperature", min=0, max=2, step=0.1, help="Higher = more varied rows"),
+        "max_tokens": ui("Max answer tokens", min=256, help="Per request; raise it for many or long columns"),
+        "unique": ui("Drop duplicate rows"),
+    },
+    code=EXPORT["llm_synthetic"],
+    timeout_s=3600,
+)
+class LlmSyntheticHandler:
+    class Config(BaseModel):
+        connection: str = ""
+        model: str = ""
+        description: str = "Customers of a subscription software company, from small shops to large firms."
+        columns: str = "company: text, employees: integer, plan: free|pro|enterprise, monthly_spend: number, churned: boolean"
+        rows: int = Field(100, ge=1, le=10_000)
+        batch_size: int = Field(25, ge=1, le=200)
+        concurrency: int = Field(4, ge=1, le=32)
+        temperature: float = Field(0.9, ge=0, le=2)
+        max_tokens: int = Field(4096, ge=256, le=64_000)
+        unique: bool = True
+
+    def __call__(self, ctx: ExecutionContext) -> HandlerResult:
+        cfg = self.Config(**ctx.config)
+        if not cfg.description.strip():
+            raise ValueError("Describe the data to generate")
+        ep, model, name = resolve_model(cfg.connection, cfg.model)
+        ctx.logger.info(f"Asking {ep.provider.label} ({model}) through {name!r} for {cfg.rows:,} rows, {cfg.batch_size} per request")
+
+        def on_progress(done: int, total: int) -> bool:
+            ctx.logger.info(f"{done:,} of {total:,} rows")
+            return not ctx.cancelled()
+
+        df, stats = _olympia_llm_synthesize(caller(ep, model, cfg.temperature, cfg.max_tokens), cfg.description, cfg.columns,
+                                            cfg.rows, cfg.batch_size, cfg.concurrency, cfg.unique, on_progress=on_progress)
+        ctx.logger.info(f"{stats['requests']} requests; tokens: {stats['input_tokens']:,} in, {stats['output_tokens']:,} out")
+        if stats["rejected"] or stats["duplicates"]:
+            ctx.logger.info(f"Dropped {stats['rejected']} row(s) that didn't fit the columns and {stats['duplicates']} duplicate(s)")
+        if len(df) < cfg.rows:
+            ctx.logger.warning(f"Got {len(df):,} of {cfg.rows:,} rows: the model stopped producing new valid rows. "
+                               "Try smaller batches, a higher temperature or a more detailed description")
+        if df.empty:
+            raise ValueError("The model returned no rows that fit the columns")
+        metrics = {k: float(stats[k]) for k in ("rows", "requests", "rejected", "duplicates", "input_tokens", "output_tokens")}
+        return HandlerResult(outputs=[df], preview=preview_dataframe(df), metrics=metrics)

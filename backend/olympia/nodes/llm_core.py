@@ -205,3 +205,81 @@ def _olympia_llm_transform(df, call, prompt, output="text", column="llm_output",
     answers = pd.DataFrame(results, columns=names, index=df.index)
     stats["errors"] = errors[:20]
     return pd.concat([df, answers], axis=1), stats
+
+
+def _olympia_llm_rows(text, fields):
+    """Read a JSON array of rows from the model's answer: ``(valid rows, number rejected)``. Each row must fit
+    the fields (``_olympia_llm_parse`` rules); rows that don't are dropped, not repaired."""
+    import json
+    import re
+    match = re.search(r"\[.*\]", text or "", re.DOTALL)
+    if not match:
+        return [], 0
+    try:
+        items = json.loads(match.group(0))
+    except ValueError:
+        return [], 0
+    rows, rejected = [], 0
+    for item in items if isinstance(items, list) else []:
+        try:
+            rows.append(_olympia_llm_parse(json.dumps(item), fields))
+        except (ValueError, TypeError):
+            rejected += 1
+    return rows, rejected
+
+
+def _olympia_llm_synthesize(call, description, columns, rows=100, batch_size=25, concurrency=4, unique=True,
+                            max_rounds=6, on_progress=None):
+    """Generate a table of ``rows`` rows described by ``description`` with the typed ``columns``
+    (``_olympia_llm_fields`` syntax) through ``call``. Rows are asked for in batches (in parallel), checked
+    against the column types, de-duplicated when ``unique``, and topped up for at most ``max_rounds`` rounds.
+    Returns ``(DataFrame, stats)``; batches are combined in batch order, so the result doesn't depend on timing."""
+    import math
+    from concurrent.futures import ThreadPoolExecutor
+
+    import pandas as pd
+    spec = _olympia_llm_fields(columns)
+    if not spec:
+        raise ValueError("Declare the columns, e.g. name: text, age: integer, plan: free|pro, spend: number")
+    names = [f[0] for f in spec]
+    kinds = {"text": "a string", "number": "a number", "integer": "a whole number", "boolean": "true or false"}
+    described = "; ".join(f'"{n}": ' + (" or ".join(f'"{o}"' for o in opts) if k == "options" else kinds[k]) for n, k, opts in spec)
+    system = ("You generate realistic, varied synthetic data. Answer with only a JSON array of objects, no other text. "
+              f"Every object has exactly these keys: {described}.")
+    collected, seen = [], set()
+    stats = {"rows": 0, "requests": 0, "rejected": 0, "duplicates": 0, "input_tokens": 0, "output_tokens": 0}
+    batch_no, stalls = 0, 0
+    for _ in range(int(max_rounds)):
+        missing = int(rows) - len(collected)
+        if missing <= 0:
+            break
+        sizes = [min(int(batch_size), missing - i * int(batch_size)) for i in range(math.ceil(missing / int(batch_size)))]
+        prompts = []
+        for size in sizes:
+            batch_no += 1
+            prompts.append(f"{description.strip()}\n\nWrite {size} rows (batch {batch_no}). Make every row different "
+                           "from the others and from typical examples; vary the values across their whole range.")
+        with ThreadPoolExecutor(max_workers=max(1, int(concurrency))) as pool:
+            answers = list(pool.map(lambda p: call(system, p), prompts))  # in batch order
+        before = len(collected)
+        for text, tin, tout in answers:
+            stats["requests"] += 1
+            stats["input_tokens"] += int(tin or 0)
+            stats["output_tokens"] += int(tout or 0)
+            got, rejected = _olympia_llm_rows(text, spec)
+            stats["rejected"] += rejected
+            for row in got:
+                key = tuple(row[n] for n in names)
+                if unique and key in seen:
+                    stats["duplicates"] += 1
+                    continue
+                seen.add(key)
+                if len(collected) < int(rows):
+                    collected.append(row)
+        if on_progress is not None and on_progress(len(collected), int(rows)) is False:
+            raise RuntimeError(f"Stopped with {len(collected)} of {rows} rows: the run was cancelled")
+        stalls = stalls + 1 if len(collected) == before else 0
+        if stalls >= 2:  # two rounds in a row added nothing: the model can't do better
+            break
+    stats["rows"] = len(collected)
+    return pd.DataFrame(collected, columns=names), stats

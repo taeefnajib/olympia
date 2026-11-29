@@ -50,4 +50,14 @@ def llm_transform(v: V) -> str:
         f"print('LLM Transform:', {{k: {stats}[k] for k in ('rows', 'failed', 'input_tokens', 'output_tokens')}})")
 
 
-EXPORT = {"llm_transform": llm_transform}
+def llm_synthetic(v: V) -> str:
+    setup, note = llm_setup(v)
+    out, stats = v["out_dataset"], f"_llm_stats_{v['var']}"
+    return lines(
+        "import os", note, setup,
+        f"{out}, {stats} = _olympia_llm_synthesize(_llm_{v['var']}, {v['description']!r}, {v['columns']!r}, rows={int(v['rows'])}, "
+        f"batch_size={int(v['batch_size'])}, concurrency={int(v['concurrency'])}, unique={bool(v['unique'])})",
+        f"print('LLM Synthetic Data:', {stats})")
+
+
+EXPORT = {"llm_transform": llm_transform, "llm_synthetic": llm_synthetic}
