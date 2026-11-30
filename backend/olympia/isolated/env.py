@@ -36,6 +36,9 @@ EXTRA_PYTHONPATH: list[str] = []
 """Test seam: folders put on the job's PYTHONPATH (e.g. a stand-in package). Empty in normal use."""
 
 Log = Callable[[str], None]
+WINDOWS_ROOT_LIMIT = 100
+"""Above this many characters, an environment folder risks Windows' 260-character path limit (Airbyte's CDK nests
+files ~110 characters deep below site-packages)."""
 
 
 class JobError(RuntimeError):
@@ -63,13 +66,13 @@ def _stream(cmd: list[str], log: Log, cancelled: Callable[[], bool], env: dict[s
     threading.Thread(target=pump, daemon=True).start()
     tail: list[str] = []
     while True:
+        if cancelled():  # checked on every line too: a chatty job must stop as promptly as a quiet one
+            proc.kill()
+            proc.wait()
+            raise RuntimeError("Stopped: the run was cancelled")
         try:
             line = lines.get(timeout=0.5)
         except queue.Empty:
-            if cancelled():
-                proc.kill()
-                proc.wait()
-                raise RuntimeError("Stopped: the run was cancelled") from None
             continue
         if line is None:
             break
@@ -100,6 +103,9 @@ def ensure_env(tool: str, packages: list[str], log: Log, cancelled: Callable[[],
         except ValueError:
             pass  # a damaged marker: reinstall below
     log(f"Setting up a separate environment for {tool} in {root} (first use: this downloads {', '.join(packages)})")
+    if os.name == "nt" and len(str(root)) > WINDOWS_ROOT_LIMIT:
+        log(f"Warning: {root} is a long path. Some packages (e.g. Airbyte's) have files nested deep enough to pass Windows' "
+            "260-character limit there and fail to import. Enable long paths in Windows, or use a shorter OLYMPIA_DATA_DIR")
     root.parent.mkdir(parents=True, exist_ok=True)
     uv = shutil.which("uv")
     steps: list[list[str]] = (
@@ -114,6 +120,23 @@ def ensure_env(tool: str, packages: list[str], log: Log, cancelled: Callable[[],
     marker.write_text(json.dumps(wanted), encoding="utf-8")
     log(f"The {tool} environment is ready")
     return python
+
+
+def env_ready(tool: str, python: str, packages: list[str]) -> bool:
+    """Whether a job could start now without setting anything up (the user's interpreter exists, or Olympia's
+    environment for the tool is installed with these packages)."""
+    if python.strip():
+        path = Path(python.strip()).expanduser()
+        return (_python_in(path) if path.is_dir() else path).exists()
+    root = Path(settings.data_dir) / "envs" / tool
+    marker = root / "olympia-env.json"
+    try:
+        recorded = json.loads(marker.read_text(encoding="utf-8")) if marker.exists() else None
+    except ValueError:
+        return False
+    if not isinstance(recorded, dict):
+        return False
+    return _python_in(root).exists() and recorded.get("packages") == sorted(packages)         and recorded.get("python") == f"{sys.version_info.major}.{sys.version_info.minor}"
 
 
 def resolve_python(tool: str, python: str, packages: list[str], log: Log, cancelled: Callable[[], bool]) -> Path:

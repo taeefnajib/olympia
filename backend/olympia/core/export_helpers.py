@@ -79,6 +79,7 @@ HELPERS: dict[str, object] = {
         "_olympia_embed", "_olympia_embedding_table")},
     "_HFTextClassifier": lambda: _class_source("olympia.nodes.hf_finetune_core._HFTextClassifier"),
     "_olympia_feast_features": lambda: _class_source("olympia.nodes.feast_core._olympia_feast_features"),
+    "_olympia_airbyte_read": lambda: _class_source("olympia.nodes.airbyte_core._olympia_airbyte_read"),
     **{name: (lambda n=name: _class_source(f"olympia.nodes.onnx_core.{n}")) for name in (
         "_olympia_onnx_relabel", "_olympia_onnx_graph", "_olympia_onnx_text_graph", "_olympia_onnx_export")},
     **{name: (lambda n=name: _class_source(f"olympia.nodes.llm_core.{n}")) for name in (
