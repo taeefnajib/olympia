@@ -12,8 +12,17 @@ V = dict[str, Any]
 def db_connector(v: V) -> str:
     env = "OLYMPIA_" + "".join(c if c.isalnum() else "_" for c in (v["connection"] or "database")).upper() + "_URL"
     head = f"\n{v['out_dataset']} = {v['out_dataset']}.head({int(v['limit'])})" if v["limit"] else ""
+    hint = "the database's SQLAlchemy URL"
+    try:
+        from olympia.connectors.store import get_connection
+        from olympia.connectors.warehouse import WAREHOUSE_TYPES, export_url_hint
+        record = get_connection(v["connection"]) if v["connection"] else None
+        if record and record["type"] in WAREHOUSE_TYPES:
+            hint = export_url_hint(str(record["type"]), record["config"])
+    except Exception:  # an unknown or deleted connection: the generic hint
+        hint = "the database's SQLAlchemy URL"
     return lines("import os", "import pandas as pd", "from sqlalchemy import create_engine, text",
-                 f"# Set {env} to the database's SQLAlchemy URL (connection {v['connection']!r}).",
+                 f"# Set {env} to {hint}, for connection {v['connection']!r}.",
                  f"with create_engine(os.environ[{env!r}]).connect() as _conn:",
                  f"    {v['out_dataset']} = pd.read_sql_query(text({v['query']!r}), _conn){head}")
 

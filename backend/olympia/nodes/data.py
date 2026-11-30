@@ -5,6 +5,7 @@ import numpy as np
 from sklearn.datasets import make_classification, make_regression
 
 from olympia.nodes.export import EXPORT
+from olympia.connectors.warehouse import SQL_TYPES
 from olympia.sdk import Port, node, ui
 from olympia.core.handler import ExecutionContext, HandlerResult
 from olympia.utils.dataframes import preview_dataframe
@@ -273,10 +274,10 @@ class ManualInputHandler:
 
 @node(
     "db_connector", reusable=False, label="SQL Query", category="data",
-    description="Run a SQL query against a saved database connection",
+    description="Run a SQL query against a saved database or warehouse connection (Postgres, MySQL, Snowflake, BigQuery, Databricks, Redshift, ...)",
     outputs=[Port("dataset", "dataset")],
     fields={
-        "connection": ui("Connection", widget="connection", connector="sql"),
+        "connection": ui("Connection", widget="connection", connector=SQL_TYPES),
         "query": ui("SQL Query", widget="code", language="sql"),
         "limit": ui("Row limit", help="0 = no limit"),
     },
