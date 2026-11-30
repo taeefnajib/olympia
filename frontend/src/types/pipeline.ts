@@ -45,6 +45,14 @@ export interface TrackingSettings {
 
 export const DEFAULT_TRACKING: TrackingSettings = { enabled: false, connection: '', experiment: '', log_models: true, log_code: true }
 
+/** spec.metadata.lineage: whether runs send OpenLineage events, and where. Mirrors backend LineageSettings. */
+export interface LineageSettings {
+  enabled: boolean
+  connection: string      // "" = a local JSON Lines file (~/.olympia/lineage/events.jsonl)
+}
+
+export const DEFAULT_LINEAGE: LineageSettings = { enabled: false, connection: '' }
+
 /** Pipeline-level fields (spec v2). */
 export interface PipelineMeta {
   name: string
@@ -53,6 +61,10 @@ export interface PipelineMeta {
 }
 
 export const DEFAULT_META: PipelineMeta = { name: 'untitled', description: '', metadata: {} }
+
+export function lineageOf(meta: PipelineMeta): LineageSettings {
+  return { ...DEFAULT_LINEAGE, ...((meta.metadata.lineage as Partial<LineageSettings> | undefined) ?? {}) }
+}
 
 export function trackingOf(meta: PipelineMeta): TrackingSettings {
   return { ...DEFAULT_TRACKING, ...((meta.metadata.tracking as Partial<TrackingSettings> | undefined) ?? {}) }

@@ -453,6 +453,12 @@ Rules:
 - Stop is checked on every output line of a job, not only when it goes quiet: a chatty job must stop as promptly as a quiet one.
 - Tests (`tests/test_feast.py`) run real subprocesses with Olympia's Python and a stand-in `feast` package (`tests/stubs/feast`, a point-in-time join); `ensure_env` is tested with its commands recorded, never by downloading.
 
+### Lineage (OpenLineage)
+
+- `olympia/lineage/` (built in; in `plugins.BUILTIN_MODULES` and the `olympia.nodes` entry points): no client library, events are plain JSON. `events.py` (pure): `run_event` (OpenLineage 2-0-2 RunEvent; `parent` run facet for node runs), `job_facets` (jobType DAG/TASK, documentation, sourceCode = the node's exported Python, sql), `table_facets` (schema + outputStatistics rowCount for DataFrames), `external_datasets(node_type, config)` (the real sources and sinks: files by absolute path or URL per OpenLineage naming, SQL as `<connection type>://<name>` + `query/<hash>`, APIs, SaaS, Airbyte, Feast, served models, exports), `node_run_id` (uuid5 of the pipeline run id and the node id).
+- `observer.py`: `metadata.lineage {enabled, connection}` (`""` = the local file). START at run start (exported code computed once with `build_sections` for the facets), one COMPLETE per finished node (inputs: upstream `<node>.<port>` datasets in `olympia://<pipeline>` plus external inputs; outputs: its ports with facets plus external outputs), then COMPLETE / FAIL / ABORT. No `abandon`: if delivery fails the observer stops (a `run_info` warning) without telling the server the pipeline failed.
+- `connector.py`: the `openlineage` connector (category tracking): target `marquez` (`/api/v1/lineage`), `openmetadata` (`/api/v1/openlineage/lineage`, bearer token), `http` (endpoint configurable) or `file` (JSON Lines, default `<data_dir>/lineage/events.jsonl`); `test` probes `/api/v1/namespaces` (Marquez) or `/api/v1/system/version` (OpenMetadata). Tests: `tests/test_lineage.py` (real engine runs, a mock collector).
+
 ### Forecasting and clustering
 
 - Categories `forecast` ("Time Series") and `cluster` ("Clustering") are built in (`core/registry.py`); the frontend has `--cat-forecast` / `--cat-cluster`.

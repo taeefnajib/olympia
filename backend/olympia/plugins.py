@@ -21,7 +21,7 @@ from typing import Any
 
 GROUPS = ("olympia.nodes", "olympia.connectors", "athena.nodes", "athena.connectors")  # athena.*: plugins written before the rename
 # Imported directly too, so a stale install (entry points not yet regenerated) still works.
-BUILTIN_MODULES = ("olympia.nodes", "olympia.connectors", "olympia.tracking",
+BUILTIN_MODULES = ("olympia.nodes", "olympia.connectors", "olympia.tracking", "olympia.lineage",
                    "athena.nodes", "athena.connectors", "athena.tracking")  # the same built-ins under the old name
 
 

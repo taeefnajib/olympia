@@ -66,6 +66,7 @@ dev = [
 [project.entry-points."olympia.nodes"]
 builtin = "olympia.nodes"
 tracking = "olympia.tracking"
+lineage = "olympia.lineage"
 
 [project.entry-points."olympia.connectors"]
 builtin = "olympia.connectors"

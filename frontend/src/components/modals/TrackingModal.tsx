@@ -3,7 +3,7 @@ import { useUiStore } from '../../store/uiStore'
 import { usePipelineStore } from '../../store/pipelineStore'
 import { useConnectionStore } from '../../store/connectionStore'
 import { trackingApi, type TrackingStatus } from '../../lib/tracking'
-import { trackingOf, type TrackingSettings } from '../../types/pipeline'
+import { lineageOf, trackingOf, type LineageSettings, type TrackingSettings } from '../../types/pipeline'
 
 const input: React.CSSProperties = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', fontSize: 12, padding: '6px 10px', outline: 'none', fontFamily: 'var(--font)', width: '100%' }
 const label: React.CSSProperties = { fontSize: 11, fontWeight: 600, color: 'var(--text-dim)' }
@@ -17,6 +17,7 @@ export function TrackingModal() {
   const { connections, loaded, load } = useConnectionStore()
   const [status, setStatus] = useState<TrackingStatus | null>(null)
   const [draft, setDraft] = useState<TrackingSettings>(trackingOf(meta))
+  const [lineage, setLineage] = useState<LineageSettings>(lineageOf(meta))
   const [name, setName] = useState(meta.name === 'untitled' ? '' : meta.name)
   const [initializing, setInitializing] = useState(false)
 
@@ -24,11 +25,12 @@ export function TrackingModal() {
   useEffect(() => { if (!loaded) load().catch(() => {}) }, [loaded, load])
 
   const mlflowConnections = connections.filter(c => c.type === 'mlflow')
+  const lineageConnections = connections.filter(c => c.type === 'openlineage')
   const experiment = draft.experiment || name || 'untitled'
 
   const save = () => {
-    setMeta({ name: name.trim() || 'untitled', metadata: { ...meta.metadata, tracking: draft } })
-    showToast(draft.enabled ? `Runs will be tracked in experiment "${experiment}"` : 'Tracking turned off', 'success')
+    setMeta({ name: name.trim() || 'untitled', metadata: { ...meta.metadata, tracking: draft, lineage } })
+    showToast([draft.enabled ? `Runs will be tracked in experiment "${experiment}"` : 'Tracking off', lineage.enabled ? 'lineage on' : 'lineage off'].join(' · '), 'success')
     setShowTrackingModal(false)
   }
   const initLocal = async () => {
@@ -43,8 +45,8 @@ export function TrackingModal() {
       <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 14, width: 480, boxShadow: 'var(--shadow-lg)', animation: 'fadeIn 0.18s ease' }} onClick={e => e.stopPropagation()}>
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Experiment tracking</div>
-            <div style={{ ...hint, marginTop: 2 }}>Log every run of this pipeline to MLflow: settings, metrics, models and code.</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Tracking and lineage</div>
+            <div style={{ ...hint, marginTop: 2 }}>Log every run of this pipeline to MLflow, and send its lineage to a catalog.</div>
           </div>
           <button onClick={() => setShowTrackingModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 18 }}>×</button>
         </div>
@@ -96,6 +98,21 @@ export function TrackingModal() {
             <input type="checkbox" checked={draft.log_code} onChange={e => setDraft({ ...draft, log_code: e.target.checked })} />
             Log the pipeline's exported Python script with each run
           </label>
+
+          <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, color: 'var(--text)', cursor: 'pointer' }}>
+              <input type="checkbox" checked={lineage.enabled} onChange={e => setLineage({ ...lineage, enabled: e.target.checked })} />
+              Send lineage (OpenLineage)
+            </label>
+            <div style={hint}>Each run reports its jobs, data sources, outputs, schemas and code as OpenLineage events: to Marquez, OpenMetadata, any OpenLineage collector, or a file. A lineage problem never fails a run.</div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <select style={{ ...input, cursor: 'pointer' }} value={lineage.connection} disabled={!lineage.enabled} onChange={e => setLineage({ ...lineage, connection: e.target.value })}>
+                <option value="">Local file (~/.olympia/lineage/events.jsonl)</option>
+                {lineageConnections.map(c => <option key={c.name} value={c.name}>{c.name} ({String(c.config.target ?? '')})</option>)}
+              </select>
+              <button style={btn()} onClick={() => setShowConnectionsModal(true)}>Manage…</button>
+            </div>
+          </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
             <button style={btn()} onClick={() => setShowTrackingModal(false)}>Cancel</button>

@@ -402,6 +402,14 @@ With the same extra (`uv sync --extra transformers`), the **Fine-tune Text Class
 - It's slow on a CPU: start with a few hundred to a few thousand texts, *Max tokens* 64-128 and 2-3 epochs, or use a GPU (*Device: auto*). The node's default timeout is an hour instead of the usual 5 minutes; raise it under *Execution settings* if you need more.
 - **Deploy it** like any model: the service takes raw text in requests (`{"rows": [{"review": "Loved it"}]}`), after replaying any preprocessing before the split. The exported script fine-tunes the same way; call `model.save_pretrained("folder")` on the model to get a Hugging Face folder.
 
+### Lineage (OpenLineage, Marquez, OpenMetadata)
+
+Open **Tracking** in the top bar and tick **Send lineage (OpenLineage)** to report every run of the pipeline as [OpenLineage](https://openlineage.io) events: no extra install.
+
+- **What's sent:** the pipeline run (start, then complete / failed / stopped) and one job per node, with its inputs and outputs: the real sources and sinks (files, SQL connections with the query, cloud storage, APIs, Airbyte streams, Feast, saved models and exports) and the tables passed between nodes, with their schema and row count. Each node's job carries its exported Python, so the code behind every arrow is visible in your catalog.
+- **Where:** by default a local file (`~/.olympia/lineage/events.jsonl`). Or save a connection under **Connections → Experiment tracking → OpenLineage**: *marquez* (e.g. `http://localhost:5000`), *openmetadata* (e.g. `http://localhost:8585` with a bot's JWT token; events go to its OpenLineage endpoint), any OpenLineage *http* collector (endpoint configurable), or a *file*. **Test connection** checks the server and the token.
+- Lineage problems (server down, token refused) show as a warning on the run and stop the lineage for that run; they never fail it. Nothing is sent unless you turn it on.
+
 ### Experiment tracking and model registry (MLflow)
 
 Install the extra once: `cd backend && uv sync --extra mlflow`. Then click **Tracking off** in the top bar to turn tracking on for the pipeline.
