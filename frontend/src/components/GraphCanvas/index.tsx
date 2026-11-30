@@ -16,6 +16,7 @@ import { portsCompatible } from '../../lib/validation'
 import { isSubflow, nodePorts, withFreshIds, type SubflowConfig } from '../../lib/subflow'
 import { autoLayout } from '../../lib/layout'
 import { Group, Network } from 'lucide-react'
+import { OlyButton } from '../Oly/OlyChat'
 
 function toRfNode(n: PipelineNode): Node {
   return {
@@ -289,6 +290,7 @@ export function GraphCanvas() {
           style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8 }}
         />
       </ReactFlow>
+      <OlyButton />
     </div>
   )
 }

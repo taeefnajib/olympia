@@ -184,6 +184,8 @@ interface PipelineState {
   meta: PipelineMeta
   setMeta: (patch: Partial<PipelineMeta>) => void
   loadPipeline: (nodes: PipelineNode[], edges: PipelineEdge[], meta?: PipelineMeta) => void
+  /** Replace the graph as one undoable edit (Oly's changes): unlike loadPipeline, the pipeline stays dirty and keeps its settings. */
+  replaceGraph: (nodes: PipelineNode[], edges: PipelineEdge[]) => void
   clear: () => void
   undo: () => void
   redo: () => void
@@ -293,6 +295,14 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       if (m) nodeCounter = Math.max(nodeCounter, parseInt(m[1], 10))
     }
     set(s => ({ nodes, edges, meta: meta ?? DEFAULT_META, selectedNodeId: null, selectedEdgeId: null, isDirty: false, fitViewGeneration: s.fitViewGeneration + 1, ...pushHistory(s, nodes, edges) }))
+  },
+
+  replaceGraph: (nodes, edges) => {
+    set(s => {
+      // Drags aren't history entries, so record the current state first: undo returns exactly here.
+      const before = pushHistory(s, s.nodes, s.edges)
+      return { nodes, edges, selectedNodeId: null, selectedEdgeId: null, isDirty: true, fitViewGeneration: s.fitViewGeneration + 1, ...pushHistory(before, nodes, edges) }
+    })
   },
 
   clear: () => {

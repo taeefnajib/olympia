@@ -173,6 +173,9 @@ Its **Build** section (`modals/BuildSection.tsx`) builds the bundle into a Docke
 - **Logs**: read from `executionStore.logs[nodeId]`. Monospace, color-coded by level. Auto-scroll to bottom while running, freeze when user scrolls up.
 - **Metrics**: read from `executionStore.metrics[nodeId]`. Show as a small grid of stat cards. Format numbers to 4 decimal places.
 
+### Oly (`components/Oly/OlyChat.tsx`)
+`OlyButton` (in the canvas, above the minimap) opens `OlyChat`: a fixed overlay with `backdrop-filter: blur`, the chat (Enter sends, Shift+Enter is a new line, Esc closes), suggestions when empty, and an error with *Open Settings* when no model is set (`OLY_NOT_READY`). `store/olyStore.ts` holds only the conversation; the component applies changes. `lib/oly.ts` (pure, unit-tested): `applyProposal` keeps existing nodes' id, position, status and policy (only config changes), gives new nodes `nextNodeId()` ids, reuses edge ids of unchanged connections, places new nodes beside their neighbours without overlap (upstream first; a brand-new workflow gets `autoLayout`); `summarize` renders `diffSpecs` as lines. `pipelineStore.replaceGraph` applies it as one undo step (recording the current state first, like `applyLayout`). Undo is offered while the canvas's node array is still the one Oly produced.
+
 ### Modals
 - Templates modal lists the 3 starter templates (Classification, Regression, NLP). Loading a template clears the current pipeline and pushes a single history entry.
 - Export modal: 4 buttons (Python, Notebook, JSON, .pkl). Each calls `POST /api/pipelines/export` with the format and triggers a browser download from the response.

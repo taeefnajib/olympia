@@ -436,6 +436,13 @@ Rules:
 - **Cost**: connections have optional `input_price` / `output_price` (USD per million tokens); `olympia.llm.prices` returns them, else OpenRouter's published prices (`client.openrouter_prices`), else None, and the nodes then log tokens only (`log_cost`, metric `estimated_cost_usd`). No price is hard-coded.
 - **Seeds**: `Provider.supports_seed` (OpenAI, xAI, OpenRouter, Ollama); `_olympia_llm_caller` sends `seed` on the OpenAI-compatible protocol only, and `_olympia_llm_synthesize` gives batch n seed + n.
 
+### Oly, the workflow assistant
+
+- `oly/catalog.py`: `node_catalogue()` (one block per available node from `node_spec`: ports by name and type, `?` = optional, settings with options and defaults) and `connections_summary()` (names and types only). `oly/assistant.py`: the system prompt (rules, catalogue, connections, the current workflow from `describe_workflow`: non-default settings, edges with named ports, compact JSON), `respond()` (history trimmed to 12 turns, alternating and starting with the user; `complete` at temperature 0.2; `extract_json` takes the first object with `reply`/`workflow`), and the repair loop: up to 2 retries with the problems sent back, then a reply that changes nothing.
+- `oly/validate.py: check(proposal, current)`: Oly writes ports by **name** (`from`/`from_port`/`to`/`to_port`); the check turns them into indices and refuses unknown or unavailable types, a changed type on an existing id, new subflows, unknown settings, invalid values (the node's own Config), missing or incompatible ports (`core/ports.py`, the frontend's rule), two edges into one input and cycles; unconnected required inputs are warnings. Existing nodes merge the given settings into theirs; new nodes get every default (like a dropped node). Subflows are kept as they are.
+- `api/oly.py`: `POST /api/oly/chat {messages, spec, connection?, model?}` → `{reply, workflow | null, warnings, model, connection, input_tokens, output_tokens, attempts}`; `OLY_NOT_READY` when no model is set, `LLM_FAILED` for provider errors. Runs in the API process (a network call, not user code). `olympia.llm.resolve` is the shared connection/model fallback (nodes use it too).
+- Tests (`tests/test_oly.py`) play the model with `llm_mock.MockLlm.scripted`.
+
 ### Forecasting and clustering
 
 - Categories `forecast` ("Time Series") and `cluster` ("Clustering") are built in (`core/registry.py`); the frontend has `--cat-forecast` / `--cat-cluster`.

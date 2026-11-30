@@ -16,6 +16,7 @@ from olympia.api.files import router as files_router
 from olympia.api.connections import router as connections_router
 from olympia.api.tracking import router as tracking_router
 from olympia.api.settings import router as settings_router
+from olympia.api.oly import router as oly_router
 from olympia.api.subflows import router as subflows_router
 from olympia.api.serving import router as serving_router
 from olympia.api.schedules import router as schedules_router
@@ -86,6 +87,7 @@ app.include_router(schedules_router)
 app.include_router(runtimes_router)
 app.include_router(tracking_router)
 app.include_router(settings_router)
+app.include_router(oly_router)
 
 
 @app.get("/")
